@@ -115,7 +115,7 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
   background:white;border:1px solid #dedbcf;box-shadow:0 5px 18px #4c4a2b10;color:#30402c
 }
 .sheet-head{display:flex;justify-content:space-between;align-items:center;height:2.35cqw;font-size:1.13cqw;color:#566249;border-bottom:.18cqw solid #566747}
-.sheet h3{font-size:2.5cqw;line-height:3.1cqw;margin:1.05cqw 0 .3cqw}
+.sheet h3{font-size:var(--title-size);line-height:3.1cqw;margin:1.05cqw 0 .3cqw}
 .sheet .subtitle{font-size:1.43cqw;line-height:1.9cqw;color:#616a57;margin-bottom:1.25cqw;overflow-wrap:anywhere}
 .lesson-table{border-collapse:collapse;width:100%;font-size:var(--lesson-size);line-height:1.15;table-layout:fixed}
 .lesson-table th,.lesson-table td{border:1px solid #d4d5c6;text-align:center;vertical-align:middle}

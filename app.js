@@ -30,7 +30,9 @@ function sheetSubtitle(type, count) {
 }
 const saturdayNote = '토요일 합반 12:00–13:00 · 점심시간 13:00–14:00';
 // Express screen and print measurements as a share of the 300 dpi sheet's content width.
-const lessonPt = 12;
+const lessonPt = 11;
+const titlePt = 17.2;
+const titlePx = titlePt * 300 / 72;
 const lessonPx = lessonPt * 300 / 72;
 const pageWidth = 3508, pageHeight = 2480, margin = 140;
 const contentWidth = pageWidth - margin * 2;
@@ -51,7 +53,7 @@ function renderSheet(type, rows) {
   const title = type === 'am' ? '오전반' : '오후반';
   const m = sheetMetrics(rows.length);
   const styles = [
-    ['row', m.row], ['pill', m.pill], ['lesson-size', lessonPx],
+    ['row', m.row], ['pill', m.pill], ['lesson-size', lessonPx], ['title-size', titlePx],
     ['gap', gap], ['inset', inset], ['date-width', dateWidth], ['heading-height', headingHeight]
   ].map(([key, value]) => `--${key}:${relative(value)}`).join(';');
   const groupCell = group => `<td><div class="names">${group.map(id => {
@@ -135,7 +137,7 @@ async function download(type) {
   c.textAlign = 'left';
   c.fillStyle = olive;
   c.fillRect(0, 178, contentWidth, 6);
-  text(`Unit ${state.unit} — TURNS Schedule`, 0, 290, 80);
+  text(`Unit ${state.unit} — TURNS Schedule`, 0, 290, titlePx);
   text(sheetSubtitle(type, rows.length), 0, 370, 46, '#616a57');
   const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
   c.fillStyle = '#f2f2e7';
