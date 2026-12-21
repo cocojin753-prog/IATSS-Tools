@@ -127,7 +127,13 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .section-top .tag{color:#795021;background:#f8ebd9;padding:6px 8px;border-radius:4px}
 .importbox{border:1px dashed #c8c7ae;border-radius:8px;padding:15px;margin:18px 0;background:#faf9f3}
 .importbox b{font-size:13px}
-.importbox p{font-size:13px;color:#646958}
+.import-heading{display:flex;align-items:center;justify-content:space-between}
+#review{display:grid;place-items:center;width:30px;height:30px;margin:-5px -6px -5px 0;padding:0;border:0;background:transparent;color:#818575}
+#review:is(:hover,:focus-visible){color:#895820;background:#f3eddf}
+.importbox p{font-size:13px;color:#888;line-height:1.7;word-break:keep-all}
+#upload:not(.has-file){color:#b4b6b1}
+#upload::file-selector-button{color:#262626}
+#ocrStatus:empty{display:none}
 .importbox input{font-size:13px;padding:6px;width:100%}
 .importbox img{max-height:180px;width:100%;object-fit:contain;margin-top:10px}
 .textbutton{border:0;padding:5px 0;color:#895820;background:transparent;font-size:13px}

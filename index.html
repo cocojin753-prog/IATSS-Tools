@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=18"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=18" defer></script>
+<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=19"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=19" defer></script>
 <header class="site-header">
   <div class="brand-bar">
     <div class="site-inner"><a class="brand" href="#">IATSS TOOLS</a></div>
@@ -49,7 +49,21 @@
   <div id="rosters"></div>
   <p id="nameStatus" role="status"></p>
 </article></section>
-<div class="card workspace"><section class="setup"><div class="section-top"><h2>레슨표 만들기</h2><span class="tag" id="pageCount">A4 · 4장</span></div><label>유닛 번호<select id="unit"></select></label><div class="importbox"><b>일정 이미지 등록</b><p>이미지는 이 브라우저에 보관됩니다. 인식한 일정은 확인 후 등록하세요.</p><input id="upload" type="file" accept="image/*"><img id="sourceImage" hidden alt="등록한 유닛 일정 이미지"><span id="ocrStatus" role="status"></span><button id="review" class="textbutton" type="button">일정 인식 결과 / 유닛별 일정 편집</button></div><div class="section-top"><label>유닛 수업일</label><button id="addDate" class="textbutton">날짜 추가</button></div>
+<div class="card workspace"><section class="setup"><div class="section-top"><h2>레슨표 만들기</h2><span class="tag" id="pageCount">A4 · 4장</span></div><label>유닛 번호<select id="unit"></select></label><div class="importbox">
+  <div class="import-heading">
+    <b id="uploadTitle">일정 이미지 등록</b>
+    <button id="review" type="button" aria-label="일정 인식 결과 및 유닛별 일정 편집" title="일정 인식 결과 및 유닛별 일정 편집">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/>
+        <path d="m16 5 3 3M9 15l1-4 8-8a2.12 2.12 0 0 1 3 3l-8 8Z"/>
+      </svg>
+    </button>
+  </div>
+  <p id="uploadHelp">첨부한 이미지는 이 브라우저에만 저장됩니다. 인식된 일정에 따라 최대 12일씩 아래 날짜표로 추가됩니다.</p>
+  <input id="upload" type="file" accept="image/*" aria-labelledby="uploadTitle" aria-describedby="uploadHelp">
+  <img id="sourceImage" hidden alt="등록한 유닛 일정 이미지">
+  <span id="ocrStatus" role="status"></span>
+</div><div class="section-top"><label>유닛 수업일</label><button id="addDate" class="textbutton">날짜 추가</button></div>
 <p id="dateHelp" class="note">화살표나 페이지 번호로 수업일을 확인하세요.<br>현재 페이지의 수업일에만 학생을 배정하고<br>한 번에 최대 12일씩 출력할 수 있어요.</p>
 <p id="dateNote" aria-live="polite"></p>
 <div id="dates" role="group" aria-label="선택한 페이지의 수업일" aria-describedby="dateHelp"></div>
