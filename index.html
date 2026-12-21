@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=20"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=20" defer></script>
+<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=21"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=20" defer></script>
 <header class="site-header">
   <div class="brand-bar">
     <div class="site-inner"><a class="brand" href="#">IATSS TOOLS</a></div>
@@ -59,17 +59,23 @@
       </svg>
     </button>
   </div>
-  <p id="uploadHelp">첨부한 이미지는 이 브라우저에만 저장됩니다. 인식된 일정에 따라 최대 12일씩 아래 날짜표로 추가됩니다.</p>
+  <p id="uploadHelp" class="note">첨부한 이미지는 이 브라우저에만 저장됩니다. 인식된 일정에 따라 최대 12일씩 아래 날짜표로 추가됩니다.</p>
   <input id="upload" type="file" accept="image/*" aria-labelledby="uploadTitle" aria-describedby="uploadHelp">
   <img id="sourceImage" hidden alt="등록한 유닛 일정 이미지">
   <span id="ocrStatus" role="status"></span>
-</div><div class="section-top"><label>유닛 수업일</label><button id="addDate" class="textbutton" type="button" aria-haspopup="dialog">날짜 추가</button></div>
+</div><div class="section-top"><h3 class="field-title">유닛 수업일</h3><button id="addDate" class="textbutton" type="button" aria-haspopup="dialog">날짜 추가</button></div>
 <p id="dateHelp" class="note">화살표나 페이지 번호로 수업일을 확인하세요.<br>현재 페이지의 수업일에만 학생을 배정하고<br>한 번에 최대 12일씩 출력할 수 있어요.</p>
 <p id="dateNote" aria-live="polite"></p>
 <div id="dates" role="group" aria-label="선택한 페이지의 수업일" aria-describedby="dateHelp"></div>
 <nav id="datePages" aria-label="수업일 페이지" hidden></nav>
-<div class="teachers"><label>티처 1<input id="teacher1" placeholder="이름을 입력하세요" autocomplete="off"></label><label>티처 2<input id="teacher2" placeholder="이름을 입력하세요" autocomplete="off"></label></div>
-<button class="textbutton" id="editEnglish" type="button">티처 영문 이름 수정</button>
+<div class="section-top teacher-heading">
+  <h3 class="field-title" id="teacherTitle">티처 이름 입력</h3>
+  <button class="textbutton" id="editEnglish" type="button" aria-haspopup="dialog">티처 영문 이름 수정</button>
+</div>
+<div class="teachers" role="group" aria-labelledby="teacherTitle">
+  <input id="teacher1" aria-label="티처 1" placeholder="티처 1" autocomplete="off">
+  <input id="teacher2" aria-label="티처 2" placeholder="티처 2" autocomplete="off">
+</div>
 <label>티처 배정 방식
   <select id="rotation" aria-describedby="rotationNote">
     <option value="mix">두 수업일마다 조 변경</option>

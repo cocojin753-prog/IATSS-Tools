@@ -130,15 +130,15 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .import-heading{display:flex;align-items:center;justify-content:space-between}
 #review{display:grid;place-items:center;width:30px;height:30px;margin:-5px -6px -5px 0;padding:0;border:0;background:transparent;color:#818575}
 #review:is(:hover,:focus-visible){color:#895820;background:#f3eddf}
-.importbox p{font-size:13px;color:#888;line-height:1.7;word-break:keep-all}
-#upload:not(.has-file){color:#b4b6b1}
+#uploadHelp,#dateHelp{font-size:12px;color:#888;line-height:1.65;word-break:keep-all}
+#upload:not(.has-file),.teachers input::placeholder{color:#b4b6b1;opacity:1}
 #upload::file-selector-button{color:#262626}
 #ocrStatus:empty{display:none}
 .importbox input{font-size:13px;padding:6px;width:100%}
 .importbox img{max-height:180px;width:100%;object-fit:contain;margin-top:10px}
 .textbutton{border:0;padding:5px 0;color:#895820;background:transparent;font-size:13px}
 #ocrStatus{font-size:13px;display:block;line-height:1.6;margin-top:8px}
-#dateHelp{margin:3px 0 10px;line-height:1.65;word-break:keep-all}
+#dateHelp{margin:3px 0 10px}
 #dateNote{font-size:12px;line-height:1.5;color:#536549;margin:0 0 10px}
 #datePages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin:13px 0 4px}
 #datePages button{display:grid;place-items:center;min-width:32px;height:32px;padding:0 6px;line-height:1;border-color:transparent;font:500 14px Arial,sans-serif}
@@ -149,9 +149,10 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .date-row{display:flex;gap:5px}
 .date-row input{padding:8px;flex:1;min-width:0}
 .date-row button{padding:5px 9px}
-.teachers{display:flex;gap:12px}
-.teachers label{width:50%}
-.teachers input{width:100%;margin-top:10px;font-size:12px}
+.field-title{font:inherit;font-size:13px;margin:12px 0 7px}
+.teacher-heading{border-top:1px solid #e3ded0;margin-top:20px;padding-top:8px;flex-wrap:wrap}
+.teachers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:5px 0 18px}
+.teachers input{min-width:0;width:100%;font-size:12px}
 #rotationNote{word-break:keep-all;margin:8px 0 4px}
 #audit{padding:10px 12px;margin:0 0 14px;border-radius:8px;background:#f5f5ec;color:#405038;font-size:12px}
 #audit summary{cursor:pointer;line-height:1.65;word-break:keep-all}
@@ -197,7 +198,6 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .language-picker{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#f1f2ea}
 .language-picker button{padding:6px 12px 5px;line-height:15px;border:0;background:transparent;color:#46543e;font-size:12px;border-radius:6px}
 .language-picker [aria-pressed=true]{background:#45583b;color:#fff}
-#editEnglish{display:block;margin:0 0 8px auto;border-bottom:1px solid #dcc5a9;padding:3px 0;border-radius:0}
 #englishModal{width:min(430px,94vw);padding:24px;max-height:90dvh;color:#354332}
 #englishModal h2{margin:0}
 #englishModal p{color:#626a5b;word-break:keep-all;font-size:12px}
