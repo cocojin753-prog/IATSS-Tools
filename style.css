@@ -4,11 +4,11 @@ body{margin:0;background:#f8f5ee;color:#354332;font:16px Gmarket,Arial,sans-seri
 .site-header{--brand-color:#b98043;background:#fff}
 .site-inner{max-width:1440px;margin:auto;padding-inline:4vw;display:flex;align-items:center}
 .brand-bar{background:var(--brand-color)}
-.brand-bar .site-inner{height:60px}
-.brand{color:#fff;text-decoration:none;white-space:nowrap;font:700 24px/1 Arial,sans-serif;letter-spacing:.02em}
+.brand-bar .site-inner{height:64px}
+.brand{color:#fff;text-decoration:none;white-space:nowrap;font:700 22px/1 Arial,sans-serif;letter-spacing:.02em}
 .brand:focus-visible{outline:2px solid white;outline-offset:5px}
 .tool-nav{gap:56px;min-height:50px;letter-spacing:0;line-height:1.4}
-.tool-nav [aria-current]{position:relative;display:flex;align-items:center;align-self:stretch;color:var(--brand-color);font-weight:800;-webkit-text-stroke:.035em currentColor;text-decoration:none;white-space:nowrap}
+.tool-nav [aria-current]{position:relative;display:flex;align-items:center;align-self:stretch;color:var(--brand-color);font-weight:400;text-decoration:none;white-space:nowrap}
 .tool-nav [aria-current]::after{content:"";position:absolute;inset:auto -2px 0;height:3px;background:currentColor}
 .tool-nav [aria-current]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .upcoming{color:#aaa;cursor:default;word-break:keep-all}
@@ -253,7 +253,7 @@ textarea{width:100%;font:13px/1.8 monospace}
 }
 @media screen and (max-width:760px){
 .site-inner{padding-inline:15px}
-.brand{font-size:21px}
+.brand{font-size:19px}
 .tool-nav{font-size:14px;gap:24px}
 .sprig{display:none}
 .intro p{font-size:14px}
