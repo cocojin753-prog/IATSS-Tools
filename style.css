@@ -100,6 +100,14 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .teachers{display:flex;gap:12px}
 .teachers label{width:50%}
 .teachers input{width:100%;margin-top:10px;font-size:12px}
+#rotationNote{word-break:keep-all;margin:8px 0 4px}
+#audit{padding:10px 12px;margin:0 0 14px;border-radius:8px;background:#f5f5ec;color:#405038;font-size:12px}
+#audit summary{cursor:pointer;line-height:1.65;word-break:keep-all}
+#auditBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px}
+#auditBody table{border-collapse:collapse;background:white;table-layout:fixed;width:100%}
+#auditBody caption{text-align:left;padding:0 0 7px;font-weight:700}
+#auditBody th,#auditBody td{border:1px solid #e3e3d8;text-align:center;padding:6px 2px;overflow-wrap:anywhere}
+#auditBody thead{background:#e7eadf}
 #generate{width:100%;margin:10px 0}
 .savehint{font-size:12px;display:block;text-align:center;color:#6c7066;line-height:1.7}
 #empty{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#535f41}
@@ -203,7 +211,7 @@ h1{font-size:24px}
 }
 @page{size:A4 landscape;margin:0}
 @media print{body{background:white}
-header,.intro,.overview,.setup,footer,.previewarea>.section-top,#actions,#empty,dialog{display:none!important}
+header,.intro,.overview,.setup,footer,.previewarea>.section-top,#audit,#actions,#empty,dialog{display:none!important}
 main,.workspace,.previewarea,#preview{display:block;padding:0;margin:0;max-width:none;overflow:visible}
   .sheet{
     width:297mm;height:210mm;aspect-ratio:auto;min-width:0;

@@ -7,20 +7,67 @@ const initial={am:['강윤희','최지윤','박건희','김나래','이도진','
 let state;try{state={...initial,...JSON.parse(localStorage.getItem('iatss-planner-v1')||'{}')}}catch{state=structuredClone(initial)}let generated=null;
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function persist(){try{localStorage.setItem('iatss-planner-v1',JSON.stringify(state));return true}catch{$('validation').textContent='브라우저 저장 공간이 부족합니다. 이미지를 더 작은 크기로 등록해 주세요.';return false}}
-function invalidate(){generated=null;$('actions').hidden=true;$('preview').hidden=true;$('empty').hidden=false;validate()}
+function invalidate(){generated=null;$('audit').hidden=true;$('actions').hidden=true;$('preview').hidden=true;$('empty').hidden=false;validate()}
 function roster(){ $('rosters').innerHTML='';for(const [type,label] of [['am','오전반'],['pm','오후반']]){const row=document.createElement('div');row.className='roster-line';const title=document.createElement('b');title.textContent=label;row.append(title);const chips=document.createElement('div');chips.className='chips';state[type].forEach((name,i)=>{const input=document.createElement('input');input.className='student';input.value=name;input.style.background=colors[(type==='am'?0:10)+i];input.setAttribute('aria-label',`${label} ${i+1}번 학생`);input.oninput=()=>{state[type][i]=input.value;persist();invalidate()};chips.append(input)});row.append(chips);$('rosters').append(row)}}
 function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s))&&new Date(s).toISOString().slice(0,10)===s}
 function day(s){return new Date(s+'T12:00:00').getDay()}
 function selectedDates(){return [...(state.calendar[state.unit]||[])].sort()}
 function datesUI(){const list=state.calendar[state.unit]||[];$('dates').innerHTML='';$('dateNote').textContent=list.length?`${list.length}회 수업 · 날짜를 눌러 개별 수정 가능${state.unit==5?' · 첨부 표 기준(연도 2026)':''}`:'등록된 일정이 없습니다. 일정 이미지를 등록하거나 날짜를 추가하세요.';list.forEach((date,i)=>{const row=document.createElement('div');row.className='date-row';const input=document.createElement('input');input.type='date';input.value=date;input.setAttribute('aria-label',`${i+1}번째 수업일`);input.onchange=()=>{list[i]=input.value;persist();invalidate()};const del=document.createElement('button');del.textContent='×';del.setAttribute('aria-label','날짜 삭제');del.onclick=()=>{list.splice(i,1);datesUI();persist();invalidate()};row.append(input,del);$('dates').append(row)});validate()}
-function validate(){const ds=selectedDates();const allNames=[...state.am,...state.pm];let msg='';if(!ds.length)msg='수업일을 등록해 주세요.';else if(ds.length>24)msg='유닛당 수업일은 24개 이하로 등록해 주세요.';else if(ds.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))msg='수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.';else if(new Set(ds).size!==ds.length)msg='중복된 수업일을 정리해 주세요.';else if(allNames.some(n=>!n.trim()))msg='학생 이름을 모두 입력해 주세요.';else if(new Set(allNames.map(n=>n.trim())).size!==20)msg='서로 다른 학생 이름 20개를 입력해 주세요.';else if(!state.teacher1.trim()||!state.teacher2.trim())msg='두 분의 티처 이름을 입력해 주세요.';else if(state.teacher1.trim()===state.teacher2.trim())msg='서로 다른 두 분의 티처 이름을 입력해 주세요.';$('generate').disabled=!!msg;$('validation').textContent=msg;return !msg}
+function validate(){const ds=selectedDates();describeRotation(ds.length);const allNames=[...state.am,...state.pm];let msg='';if(!ds.length)msg='수업일을 등록해 주세요.';else if(ds.length>24)msg='유닛당 수업일은 24개 이하로 등록해 주세요.';else if(ds.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))msg='수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.';else if(new Set(ds).size!==ds.length)msg='중복된 수업일을 정리해 주세요.';else if(allNames.some(n=>!n.trim()))msg='학생 이름을 모두 입력해 주세요.';else if(new Set(allNames.map(n=>n.trim())).size!==20)msg='서로 다른 학생 이름 20개를 입력해 주세요.';else if(!state.teacher1.trim()||!state.teacher2.trim())msg='두 분의 티처 이름을 입력해 주세요.';else if(state.teacher1.trim()===state.teacher2.trim())msg='서로 다른 두 분의 티처 이름을 입력해 주세요.';$('generate').disabled=!!msg;$('validation').textContent=msg;return !msg}
 for(let i=1;i<=30;i++)$('unit').add(new Option(`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}$('addDate').onclick=()=>{(state.calendar[state.unit]??=[]).push('');datesUI();persist();invalidate()};
-// Candidate search penalizes repeated pairs, yesterday's pairs, teacher imbalance and order repetition.
-function shuffled(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
-function arrange(type,dates){const pairs={},teacher={},positions={};let previous=new Set();return dates.map(date=>{const active=Array.from({length:10},(_,i)=>i);
-let best,score=Infinity;
-for(let trial=0;trial<700;trial++){const order=shuffled(active);let s=0;order.forEach((id,k)=>{const t=k<5?0:1;const counts=teacher[id]||[0,0];s+=Math.pow(counts[t]+1-counts[1-t],2)*2+(positions[id]?.[k%5]||0)*.35});for(let start of [0,5])for(let i=start;i<start+5;i++)for(let j=i+1;j<start+5;j++){const key=[order[i],order[j]].sort((a,b)=>a-b).join('-');s+=(pairs[key]||0)*3+(previous.has(key)?10:0)}if(s<score){score=s;best=order}}
-const now=new Set();for(let start of [0,5])for(let i=start;i<start+5;i++)for(let j=i+1;j<start+5;j++){const key=[best[i],best[j]].sort((a,b)=>a-b).join('-');pairs[key]=(pairs[key]||0)+1;now.add(key)}previous=now;best.forEach((id,k)=>{(teacher[id]??=[0,0])[k<5?0:1]++;(positions[id]??=[0,0,0,0,0])[k%5]++});return {date,groups:[best.slice(0,5),best.slice(5)]}})}
+// Each pair of lesson dates gives every student exactly one turn with each teacher.
+function shuffled(values) {
+  const a = [...values];
+  for (let i=a.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+// Only 5! orders per group. Prefer less-used positions, never yesterday's position.
+function permutations(ids) {
+  if (!ids.length) return [[]];
+  return ids.flatMap(id => permutations(ids.filter(x=>x!==id)).map(rest=>[id,...rest]));
+}
+const slotOrders = permutations([0,1,2,3,4]);
+function lessonOrder(group, history) {
+  let best, bestScore = Infinity;
+  for (const order of slotOrders) {
+    let score = Math.random();
+    for (let k=0; k<5; k++) {
+      const student = history[group[order[k]]];
+      if (student.last === k) { score=Infinity; break; }
+      score += student.slots[k];
+    }
+    if (score < bestScore) { bestScore=score; best=order; }
+  }
+  const ordered = best.map(i=>group[i]);
+  ordered.forEach((id,k)=>{
+    history[id].last=k;
+    history[id].slots[k]++;
+  });
+  return ordered;
+}
+
+function arrange(type, dates, mode='mix') {
+  const ids = shuffled([0,1,2,3,4,5,6,7,8,9]);
+  const teams = [ids.slice(0,5),ids.slice(5)];
+  const history = ids.map(()=>({last:-1, slots:[0,0,0,0,0]}));
+  let queues = [[],[]];
+  return dates.map((date,day)=>{
+    if (mode==='mix' && day>0 && day%2===0) {
+      // Swap one student from each group only BETWEEN pairs. Draw without
+      // replacement, so all ten have one repeat before any has a second.
+      if (!queues[0].length) queues = teams.map(shuffled);
+      const [a,b] = queues.map(q=>q.pop());
+      teams[0][teams[0].indexOf(a)]=b;
+      teams[1][teams[1].indexOf(b)]=a;
+    }
+    const groups = [teams[day%2],teams[1-day%2]].map(team=>lessonOrder(team,history));
+    return {date,groups};
+  });
+}
 // Keep preferred spellings keyed by the source name, even when the unit changes.
 const spellings = new Map(Object.entries({
   강윤희:'Yoonhee Kang', 최지윤:'Choi Jiyun', 박건희:'Gunnhee Park', 김나래:'Narae kim', 이도진:'Do-jin Lee',
@@ -214,11 +261,70 @@ $('languages').onclick = event => {
   persist();
   refreshSheets();
 };
+const rotation = $('rotation');
+rotation.value = state.rotation==='strict' ? 'strict' : 'mix';
+rotation.onchange = () => {
+  state.rotation = rotation.value;
+  persist();
+  invalidate();
+};
+function describeRotation(days) {
+  const each = Math.floor(days/2);
+  const split = days%2 ? `학생별로 두 티처에게 ${each}회와 ${each+1}회씩 받습니다.` :
+    `학생마다 두 티처에게 각각 ${each}회씩 받습니다.`;
+  const rule = rotation.value==='strict'
+    ? '같은 조 5명이 매 수업일 티처를 바꿉니다.'
+    : '두 수업일마다 양쪽 조에서 한 명씩 맞바꿉니다.';
+  $('rotationNote').textContent = rule + (days>0 && days<=24 ? ' '+split : '');
+}
+
+// Count the actual assignments, including repeats across weekends or breaks.
+function auditClass(rows, mode) {
+  const stats = Array.from({length:10},()=>({counts:[0,0],last:null,run:0,repeats:0}));
+  for (const {groups} of rows) {
+    if (groups.length!==2 || groups.some(g=>g.length!==5) || new Set(groups.flat()).size!==10) return null;
+    groups.forEach((group,t)=>group.forEach(id=>{
+      const s = stats[id];
+      s.counts[t]++;
+      if (s.last===t) s.repeats++;
+      s.run = s.last===t ? s.run+1 : 1;
+      s.longest = Math.max(s.longest || 0,s.run);
+      s.last=t;
+    }));
+  }
+  const exchanges = mode==='strict' ? 0 : Math.floor((rows.length-1)/2);
+  const valid = stats.every(s=>Math.abs(s.counts[0]-s.counts[1])<=1 && s.longest<=2 &&
+    s.repeats>=Math.floor(exchanges/5) && s.repeats<=Math.ceil(exchanges/5));
+  return valid ? stats : null;
+}
+function renderAudit(stats, days) {
+  const repeats = Object.values(stats).flat().map(s=>s.repeats);
+  const low=Math.min(...repeats), high=Math.max(...repeats);
+  const split=days%2 ? `티처별 ${Math.floor(days/2)}회·${Math.ceil(days/2)}회` : `티처별 각 ${days/2}회`;
+  const same=high===0 ? '연속 배정 없음' : `연속 배정 ${low===high?'각 '+high:low+'~'+high}회`;
+  $('auditTitle').textContent = `학생별 배정 확인 · ${split} · ${same}`;
+  $('auditBody').innerHTML = ['am','pm'].map(type=>`
+    <table>
+      <caption>${sessions.ko[type]}</caption>
+      <thead><tr><th>학생</th><th>${escapeHTML(state.teacher1)}</th><th>${escapeHTML(state.teacher2)}</th><th>연속 배정</th></tr></thead>
+      <tbody>${stats[type].map((s,id)=>`<tr><th scope="row">${escapeHTML(state[type][id])}</th><td>${s.counts[0]}회</td><td>${s.counts[1]}회</td><td>${s.repeats}회</td></tr>`).join('')}</tbody>
+    </table>`).join('');
+  $('audit').hidden=false;
+}
 refreshSheets();
 $('generate').onclick = () => {
   if (!validate()) return;
   const dates=selectedDates();
-  generated={am:arrange('am',dates),pm:arrange('pm',dates)};
+  const mode=rotation.value;
+  const next={am:arrange('am',dates,mode),pm:arrange('pm',dates,mode)};
+  const stats={am:auditClass(next.am,mode),pm:auditClass(next.pm,mode)};
+  if (!stats.am || !stats.pm) {
+    invalidate();
+    $('validation').textContent='배정 횟수를 확인할 수 없습니다. 레슨표를 다시 생성해 주세요.';
+    return;
+  }
+  generated=next;
+  renderAudit(stats,dates.length);
   refreshSheets();
   document.querySelector('.preview-tools').scrollIntoView({behavior:'smooth',block:'start'});
 };
