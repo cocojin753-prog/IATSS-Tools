@@ -1,5 +1,8 @@
 const $=id=>document.getElementById(id);
-const colors=['#f5d9df','#e3eacb','#d7e6fa','#f7dfc7','#e7daf7','#cceae2','#fae9b4','#d4ebef','#f1dce9','#dce4cb','#cfe2f0','#f1d4c9','#e3ddf5','#d6edda','#f7e5ce','#d4e6e0','#e8ddb9','#d8dff3','#efdad9','#dce9d4','#ddd7ec'];
+const colors=[
+  '#f5d9df','#e3eacb','#d7e6fa','#f7dfc7','#e7daf7','#cceae2','#fae9b4','#d4ebef','#f1dce9','#dce4cb',
+  '#daf1ff','#ffe2d6','#e8deff','#dcf6e0','#fff0d7','#d5f5f0','#f4dfff','#e1e6ff','#ffe1ed','#eff6ce'
+];
 const initial={am:['강윤희','최지윤','박건희','김나래','이도진','황선영','박연주','이숙영','이종원','정예진'],pm:['고찬영','전혜영','장지원','채은희','류도준','박진영','이지혜','전민옥','유서진','김인희'],unit:5,teacher1:'',teacher2:'',calendar:{5:['2026-10-10','2026-10-14','2026-10-15','2026-10-16','2026-10-17','2026-10-21','2026-10-22','2026-10-23','2026-10-24','2026-10-28','2026-10-29','2026-10-30']},source:'',draft:''};
 let state;try{state={...initial,...JSON.parse(localStorage.getItem('iatss-planner-v1')||'{}')}}catch{state=structuredClone(initial)}let generated=null;
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

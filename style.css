@@ -26,10 +26,12 @@ p{line-height:1.7}
   .card>article,.card>section{min-width:0;padding:0 var(--inset)}
   .roster,.previewarea{border-left:1px solid #e3ded0}
   .overview{margin-bottom:20px}
-  .overview .note:last-child{margin-bottom:0}
+  .overview .note:last-child{margin:8px 0 0;line-height:1.6}
   .card h2{line-height:26px;margin:0 0 16px}
   .card .section-top:first-child{align-items:center;margin-bottom:16px;min-height:26px}
   .card .section-top:first-child h2{margin:0}
+  .overview .schedule h2,.overview .roster .section-top{margin-bottom:10px}
+  .roster{container-type:inline-size}
   .previewarea{display:flex;flex-direction:column}
   #preview{overflow-x:auto}
   #empty{flex:1;min-height:340px;border-radius:10px;background:#f5f5ec}
@@ -40,17 +42,42 @@ p{line-height:1.7}
 }
 h2{font-size:17px;margin:0 0 20px}
 h3{font-size:19px}
-.schedule-row{display:flex;gap:14px;margin:16px 0;font-size:14px;word-break:keep-all}
-.schedule-row b{min-width:65px;padding-top:5px}
-.schedule-row p{margin:0;color:#5e6657;line-height:1.9}
+.schedule-row{display:flex;gap:14px;margin:8px 0;font-size:14px;word-break:keep-all}
+.schedule-row b{min-width:65px;padding-top:3px}
+.schedule-row p{margin:0;color:#5e6657;line-height:1.55}
 .schedule-row strong{font-weight:400;color:#354332}
 .note{font:12px/1.8 Gmarket,Arial;color:#666d5f;margin:12px 0}
 .section-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .section-top span{font-size:13px;color:#656c5d}
-.roster-line{display:flex;gap:13px;margin:15px 0}
-.roster-line>b{font-size:14px;min-width:48px;padding-top:9px}
-.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;flex:1}
-.student{border:0;border-radius:7px;padding:8px 9px;width:100%;min-width:0;text-align:center;font:14px Gmarket;color:#374233}
+#rosters{display:grid;gap:14px;padding:8px 0}
+.roster-line{display:flex;align-items:center;gap:10px}
+.roster-line>b{font-size:14px;flex:none}
+.chips{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;flex:1;min-width:0}
+.student{border:0;border-radius:7px;padding:11px 1px;width:100%;min-width:0;text-align:center;font:14px Gmarket;color:#374233}
+@media screen and (min-width:901px){
+  .card.overview{padding-block:18px}
+}
+@container (max-width:610px){
+  .chips{gap:4px}
+  .student{font-size:13px;padding:10px 0}
+}
+@container (max-width:525px){
+  #rosters{gap:10px;padding:0}
+  .roster-line{display:block}
+  .roster-line>b{display:block;margin-bottom:6px;font-size:13px}
+  .chips{gap:3px}
+  .student{font-size:12px;padding:8px 0;letter-spacing:-.04em;border-radius:5px}
+}
+@container (max-width:390px){
+  #rosters{overflow-x:auto;padding:4px;margin:-4px}
+  .roster-line{min-width:308px}
+  .chips{gap:2px}
+  .student{font-size:12px;letter-spacing:-.06em}
+  .student:focus{outline-offset:0}
+}
+@container (max-width:355px){
+  .student{width:115%;max-width:none;justify-self:center;transform:scaleX(.87)}
+}
 label{display:block;font-size:13px;margin:12px 0 7px}
 input,select,textarea{font:14px Gmarket;color:#354332;border:1px solid #d9d6c8;border-radius:7px;padding:12px;background:#fff;max-width:100%}
 input:focus,select:focus,textarea:focus{outline:2px solid #bb884b;outline-offset:2px}
@@ -105,7 +132,6 @@ textarea{width:100%;font:13px/1.8 monospace}
 @media screen and (max-width:1080px){
 .card{grid-template-columns:350px minmax(0,1fr)}
 .schedule-row{gap:8px;font-size:13px}
-.student{padding:8px 3px;font-size:13px}
 .namepill{font-size:7px}
 .sheet h3{font-size:15px}
 .lesson-table{font-size:7px}
@@ -133,12 +159,11 @@ h1{font-size:24px}
 .overview{margin-bottom:16px}
 .card h2{font-size:16px}
 .section-top span{font-size:12px}
-.roster-line{gap:5px}
-.student{padding:8px 2px;font-size:13px}
 }
-@media(max-width:405px){.roster-line{display:block}
-.roster-line>b{display:block;margin-bottom:8px}
-.chips{gap:5px}
+@media screen and (max-width:460px){
+  .card.overview{--inset:10px}
+  .overview .schedule,.overview .roster .section-top{padding-inline:6px}
+  .overview .schedule,.overview .roster{padding-block:15px}
 }
 @page{size:A4 landscape;margin:0}
 @media print{body{background:white}
