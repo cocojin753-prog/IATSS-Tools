@@ -159,15 +159,16 @@ function dateLabel(date, lang) {
   if (lang==='en') return `${weekdays[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
   return `${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
 }
-function copyFor(type, count, lang) {
+function copyFor(type, lang) {
   const en = lang==='en';
   const teachers = [state.teacher1,state.teacher2].map(name=>en ? englishName(name,'teacher') : name.trim());
   const session = sessions[lang][type];
   const start = type==='am' ? '10:00' : en ? 'Wed–Fri 18:45 / Sat 14:00' : '수·목·금 18:45 / 토 14:00';
-  const timing = en ? `${count} session${count===1?'':'s'} · Start: ${start}` : `${count}회 · 레슨 시작 ${start}`;
+  const timing = en ? 'Start' : '레슨 시작';
   return {
     teachers, session, date:en?'Date':'날짜',
-    subtitle:`${teachers.join(' & ')} · ${session} · ${timing}`,
+    title:`Unit ${state.unit} ${session} TURNS`,
+    subtitle:`${teachers.join(' & ')} · ${timing} ${start}`,
     order:en?'Read from left to right for the lesson order. Each teacher sees five students.':'왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.',
     saturday:en?'Saturday: Joint class 12:00–13:00 · Lunch 13:00–14:00':'토요일 합반 12:00–13:00 · 점심시간 13:00–14:00'
   };
@@ -200,7 +201,7 @@ function sheetMetrics(count, lang) {
 }
 
 function renderSheet(type, rows, lang) {
-  const copy = copyFor(type,rows.length,lang);
+  const copy = copyFor(type,lang);
   const m = sheetMetrics(rows.length,lang);
   const styles = [
     ['row',m.row],['pill',m.pill],['lesson-size',m.datePx],['name-size',m.namePx],['title-size',titlePx],
@@ -211,8 +212,8 @@ function renderSheet(type, rows, lang) {
     return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
   }).join('')}</div></td>`;
   return `<article class="sheet" lang="${lang}" style="--caption-ink:${captionInk};--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
-    <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${copy.session}</span></div>
-    <h3>Unit ${state.unit} — TURNS Schedule</h3>
+    <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON</span></div>
+    <h3>${escapeHTML(copy.title)}</h3>
     <div class="subtitle"><span>${escapeHTML(copy.subtitle)}</span></div>
     <table class="lesson-table"><thead><tr><th>${copy.date}</th>${copy.teachers.map(name=>`<th><span>${escapeHTML(name)}</span></th>`).join('')}</tr></thead>
     <tbody>${rows.map(r=>`<tr><td>${dateLabel(r.date,lang)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>
@@ -351,11 +352,10 @@ async function a4Png(blob) {
 async function download(type,lang) {
   if (!generated) return;
   const rows = generated[type], m = sheetMetrics(rows.length,lang);
-  const copy = copyFor(type,rows.length,lang);
+  const copy = copyFor(type,lang);
   const {nameWidth,gap,inset} = m;
   const fileName = 'IATSS_Unit'+state.unit+'_'+(lang==='ko'?sessions.ko[type]:copy.session+'_EN')+'_A4.png';
   const names = state[type].map((_,i)=>student(type,i,lang));
-  const title = `Unit ${state.unit} — TURNS Schedule`;
   await document.fonts.load(`${m.namePx}px Gmarket`);
   await document.fonts.ready;
 
@@ -388,11 +388,11 @@ async function download(type,lang) {
   c.translate(margin, 0);
   text('IATSS TRAINEE COURSE', 0, 142, 36, captionInk);
   c.textAlign = 'right';
-  text('PERSONAL LESSON · ' + copy.session, contentWidth, 142, 36, captionInk);
+  text('PERSONAL LESSON', contentWidth, 142, 36, captionInk);
   c.textAlign = 'left';
   c.fillStyle = '#555';
   c.fillRect(0, 178, contentWidth, 6);
-  text(title, 0, 290, titlePx);
+  text(copy.title, 0, 290, titlePx);
   text(copy.subtitle, 0, 370, 46, captionInk);
   const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
   c.fillStyle = '#f2f2f2';
