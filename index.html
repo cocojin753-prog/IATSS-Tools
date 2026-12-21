@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=19"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=19" defer></script>
+<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=20"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=20" defer></script>
 <header class="site-header">
   <div class="brand-bar">
     <div class="site-inner"><a class="brand" href="#">IATSS TOOLS</a></div>
@@ -63,7 +63,7 @@
   <input id="upload" type="file" accept="image/*" aria-labelledby="uploadTitle" aria-describedby="uploadHelp">
   <img id="sourceImage" hidden alt="등록한 유닛 일정 이미지">
   <span id="ocrStatus" role="status"></span>
-</div><div class="section-top"><label>유닛 수업일</label><button id="addDate" class="textbutton">날짜 추가</button></div>
+</div><div class="section-top"><label>유닛 수업일</label><button id="addDate" class="textbutton" type="button" aria-haspopup="dialog">날짜 추가</button></div>
 <p id="dateHelp" class="note">화살표나 페이지 번호로 수업일을 확인하세요.<br>현재 페이지의 수업일에만 학생을 배정하고<br>한 번에 최대 12일씩 출력할 수 있어요.</p>
 <p id="dateNote" aria-live="polite"></p>
 <div id="dates" role="group" aria-label="선택한 페이지의 수업일" aria-describedby="dateHelp"></div>
@@ -102,6 +102,14 @@
       <button type="submit" class="primary">저장</button>
     </div>
   </form>
+</dialog>
+<dialog id="dateOverflow" aria-labelledby="dateOverflowTitle" aria-describedby="dateOverflowMessage">
+  <h2 id="dateOverflowTitle">날짜 추가</h2>
+  <p id="dateOverflowMessage">최대 12일이 초과되어 새 페이지로 추가됩니다.</p>
+  <div class="modalactions">
+    <button type="button" id="cancelDate">취소</button>
+    <button type="button" class="primary" id="confirmDate" autofocus>확인</button>
+  </div>
 </dialog>
 <dialog id="editModal"><h2>레슨표 수정</h2><p>수정이 필요한 정보를 수정 후 다시 레슨표 생성을 눌러주세요.</p><button class="primary" onclick="this.closest('dialog').close()">확인</button></dialog>
 <dialog id="calendarModal"><h2>유닛별 일정 등록</h2><p>각 줄에 유닛 번호와 날짜를 입력하세요. 유닛을 선택하면 등록된 날짜가 자동 입력됩니다.</p><p class="note">예: 11: 2028-01-08, 2028-01-12, 2028-01-13<br>범위도 가능: 11: 2028-01-08 ~ 2028-01-22 (수·목·금·토만 등록)</p><textarea id="calendarText" rows="10"></textarea><p id="calendarError" role="alert"></p><div class="modalactions"><button onclick="this.closest('dialog').close()">닫기</button><button class="primary" id="saveCalendar">확인 및 등록</button></div></dialog></html>

@@ -186,8 +186,14 @@ document.fonts.ready.then(fitRoster);
 function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s))&&new Date(s).toISOString().slice(0,10)===s}
 function day(s){return new Date(s+'T12:00:00').getDay()}
 function unitDates() { return state.calendar[state.unit] ??= []; }
+// Keep manually edited pages independent, including Unit 10's 8/8/9 layout.
 function pageStarts() {
   const total = unitDates().length;
+  const custom = state.pageLengths?.[state.unit];
+  if (custom?.length && custom.reduce((sum,n)=>sum+n,0)===total) {
+    let offset=0;
+    return custom.map(n=>{const start=offset; offset+=n; return start;});
+  }
   if (state.unit===10 && total===25) return [0,8,16];
   return Array.from({length:Math.max(1,Math.ceil(total/pageSize))},(_,i)=>i*pageSize);
 }
@@ -195,6 +201,19 @@ function pageCount() { return pageStarts().length; }
 function selectedDates() {
   const starts = pageStarts();
   return unitDates().slice(starts[datePage],starts[datePage+1]);
+}
+function pageLengths() {
+  const starts=pageStarts();
+  return starts.map((start,i)=>(starts[i+1] ?? unitDates().length)-start);
+}
+function savePageLengths(lengths) {
+  state.pageLengths ??= {};
+  state.pageLengths[state.unit]=lengths.filter(n=>n>0);
+}
+function datesChanged(firstPage) {
+  for (const page of pageResults.keys()) if (page>=firstPage) pageResults.delete(page);
+  invalidate(false);
+  persist();
 }
 function showDatePage(page) {
   if (page===datePage || page<0 || page>=pageCount()) return;
@@ -227,6 +246,7 @@ function datesUI() {
   const list = unitDates();
   datePage = Math.min(datePage,pageCount()-1);
   const start = pageStarts()[datePage], dates = selectedDates();
+  $('addDate').setAttribute('aria-haspopup',dates.length>=pageSize?'dialog':'false');
   $('dates').replaceChildren();
   const range = dates.length===1 ? String(start+1) : `${start+1}–${start+dates.length}`;
   $('dateNote').textContent = list.length
@@ -243,42 +263,61 @@ function datesUI() {
     input.setAttribute('aria-label',`${i+1}번째 수업일`);
     input.onchange=()=>{
       list[i]=input.value;
-      invalidate();
-      persist();
+      datesChanged(datePage);
     };
     input.onblur=()=>{
       if (!input.value || list[i]!==input.value || list[i]===date) return;
       const value=list[i];
-      list.sort((a,b)=>Number(!a)-Number(!b) || a.localeCompare(b));
+      // A blank slot on another page must stay there until it is filled.
+      const sorted=list.filter(Boolean).sort();
+      let k=0;
+      list.forEach((item,j)=>{ if (item) list[j]=sorted[k++]; });
       if (list[i]!==value) {
+        const originalPage=datePage;
         datePage=pageStarts().filter(start=>start<=list.indexOf(value)).length-1;
-        invalidate();
+        datesChanged(Math.min(originalPage,datePage));
         datesUI();
-        persist();
       }
     };
     const del=document.createElement('button');
     del.textContent='×';
     del.setAttribute('aria-label',`${i+1}번째 수업일 삭제`);
     del.onclick=()=>{
+      const lengths=pageLengths();
+      lengths[datePage]--;
       list.splice(i,1);
+      savePageLengths(lengths);
+      datesChanged(datePage);
       datesUI();
-      persist();
-      invalidate();
+      if (pageResults.has(datePage)) showResult(pageResults.get(datePage));
     };
     row.append(input,del);
     $('dates').append(row);
   });
   validate();
 }
-$('addDate').onclick=()=>{
-  const list=unitDates();
-  list.push('');
-  datePage=pageCount()-1;
+function insertDate(newPage) {
+  const lengths=pageLengths();
+  if (newPage) {
+    datePage=lengths.length;
+    lengths.push(0);
+  }
+  const end=lengths.slice(0,datePage+1).reduce((sum,n)=>sum+n,0);
+  unitDates().splice(end,0,'');
+  lengths[datePage]++;
+  savePageLengths(lengths);
+  datesChanged(datePage);
   datesUI();
-  persist();
-  invalidate();
   $('dates').lastElementChild.querySelector('input').focus();
+}
+$('addDate').onclick=()=>{
+  if (selectedDates().length>=pageSize) $('dateOverflow').showModal();
+  else insertDate(false);
+};
+$('cancelDate').onclick=()=>$('dateOverflow').close();
+$('confirmDate').onclick=()=>{
+  $('dateOverflow').close();
+  insertDate(true);
 };
 function validate(){const ds=selectedDates();describeRotation(ds.length);const allNames=[...state.am,...state.pm];let msg='';if(!ds.length)msg='수업일을 등록해 주세요.';else if(ds.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))msg='수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.';else if(ds.some(d=>unitDates().indexOf(d)!==unitDates().lastIndexOf(d)))msg='중복된 수업일을 정리해 주세요.';else if(allNames.some(n=>!n.trim()))msg='학생 이름을 모두 입력해 주세요.';else if(new Set(allNames.map(n=>n.trim())).size!==20)msg='서로 다른 학생 이름 20개를 입력해 주세요.';else if(!state.teacher1.trim()||!state.teacher2.trim())msg='두 분의 티처 이름을 입력해 주세요.';else if(state.teacher1.trim()===state.teacher2.trim())msg='서로 다른 두 분의 티처 이름을 입력해 주세요.';$('generate').disabled=!!msg;$('validation').textContent=msg;return !msg}
 for(let i=1;i<=30;i++)$('unit').add(new Option(`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datePage=0;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}
@@ -317,7 +356,7 @@ function lessonOrder(group, history) {
   return ordered;
 }
 
-function arrange(type, dates, mode='mix', ids=shuffled([0,1,2,3,4,5,6,7,8,9]), priorSwaps=0) {
+function arrange(type, dates, mode='mix', ids=shuffled([0,1,2,3,4,5,6,7,8,9]), priorSwaps=0, extraFirst=false) {
   const teams = [ids.slice(0,5),ids.slice(5)];
   const history = ids.map(()=>({last:-1, slots:[0,0,0,0,0]}));
   // Advance the swap order, without creating lessons for unseen pages.
@@ -329,7 +368,7 @@ function arrange(type, dates, mode='mix', ids=shuffled([0,1,2,3,4,5,6,7,8,9]), p
   }
   if (mode==='mix') for (let i=0;i<priorSwaps%10;i++) swap();
   return dates.map((date,day)=>{
-    if (mode==='mix' && day>0 && day%2===0) swap();
+    if (mode==='mix' && day>0 && day%2===(extraFirst?1:0)) swap();
     const groups = [teams[day%2],teams[1-day%2]].map(team=>lessonOrder(team,history));
     return {date,groups};
   });
@@ -571,18 +610,26 @@ function renderAudit(stats, days) {
   $('audit').hidden=false;
 }
 refreshSheets();
-// Each complete page has an even number of days. Alternate at its boundary
-// and continue the exchange cycle, even when pages are opened out of order.
+// Pair up the extra lessons of odd-length pages, even if another page
+// lies between them. Derive the same plan regardless of generation order.
 function arrangePage(type, dates, mode) {
   const otherPages = pageResults.size - Number(pageResults.has(datePage));
   if (!otherPages) startingOrders.set(type,shuffled([0,1,2,3,4,5,6,7,8,9]));
-  const priorSwaps = pageStarts()[datePage]/2 - datePage;
   const ids = startingOrders.get(type);
-  // On a 12-day cycle all five pairs have exchanged sides. Vary the next
-  // exchange order while preserving the team on each side of the break.
-  const order = priorSwaps && priorSwaps%5===0
-    ? [...shuffled(ids.slice(0,5)),...shuffled(ids.slice(5))] : ids;
-  return arrange(type,dates,mode,order,priorSwaps);
+  let swaps=0, pending=null;
+  for (const [page,n] of pageLengths().entries()) {
+    const exchanges=mode==='mix' ? Math.floor((n-1)/2) : 0;
+    const closing = n%2===1 && pending!==null;
+    // Adjacent odd pages can share a two-day pair across the break.
+    const extraFirst = closing && pending===swaps;
+    if (closing && !extraFirst) swaps=(pending-exchanges+10)%10;
+    if (page===datePage) {
+      const order=pending===null ? ids : [...ids.slice(5),...ids.slice(0,5)];
+      return arrange(type,dates,mode,order,swaps,extraFirst);
+    }
+    swaps=(swaps+exchanges)%10;
+    if (n%2) pending=closing ? null : swaps;
+  }
 }
 $('generate').onclick = () => {
   if (!validate()) return;
@@ -713,7 +760,10 @@ async function download(type,lang) {
 function calendarString(){return Object.entries(state.calendar).map(([unit,dates])=>`${unit}: ${dates.join(', ')}`).join('\n')}
 $('review').onclick=()=>{$('calendarText').value=state.draft||calendarString();$('calendarError').textContent='';$('calendarModal').showModal()};
 function parseCalendar(text){const result={};for(const line of text.split('\n').filter(l=>l.trim())){const match=line.match(/^\s*(?:unit\s*)?(\d+)\s*[:：]\s*(.+)$/i);if(!match)throw Error('각 줄을 “유닛 번호: YYYY-MM-DD, YYYY-MM-DD” 형식으로 입력해 주세요.');const unit=+match[1];if(unit<1||unit>30)throw Error('유닛 번호는 1~30 사이로 입력해 주세요.');const found=match[2].match(/\d{4}-\d{2}-\d{2}/g)||[];let dates=found;if(/[~～–]/.test(match[2])&&found.length===2){if(!found.every(validDate)||found[0]>found[1])throw Error('날짜 범위를 확인해 주세요.');dates=[];const d=new Date(found[0]+'T12:00:00');for(let n=0;n<366&&d<=new Date(found[1]+'T12:00:00');n++,d.setDate(d.getDate()+1)){if([3,4,5,6].includes(d.getDay()))dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}}if(!dates.length||dates.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))throw Error(`Unit ${unit}: 수·목·금·토의 유효한 날짜를 입력해 주세요.`);result[unit]=[...new Set(dates)].sort()}if(!Object.keys(result).length)throw Error('일정을 입력해 주세요.');return result}
-$('saveCalendar').onclick=()=>{try{const parsed=parseCalendar($('calendarText').value);state.calendar={...state.calendar,...parsed};state.draft='';datePage=0;persist();datesUI();invalidate();$('calendarModal').close()}catch(e){$('calendarError').textContent=e.message}};
+$('saveCalendar').onclick=()=>{try{const parsed=parseCalendar($('calendarText').value);for (const [unit,dates] of Object.entries(parsed)) {
+    if (state.pageLengths && dates.join()!==state.calendar[unit]?.join()) delete state.pageLengths[unit];
+  }
+  state.calendar={...state.calendar,...parsed};state.draft='';datePage=0;persist();datesUI();invalidate();$('calendarModal').close()}catch(e){$('calendarError').textContent=e.message}};
 function compress(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(img.width,img.height));c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.82))};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('이미지를 읽을 수 없습니다. JPG 또는 PNG로 등록해 주세요.'))};img.src=url})}
 function normalizeOCR(text){let year=(text.match(/20\d{2}/)||[terms[state.unit]?.slice(0,4) || String(new Date().getFullYear())])[0];let lines=[],unit=state.unit;for(let line of text.split('\n')){const u=line.match(/(?:unit|유닛)\s*(\d+)/i);if(u)unit=+u[1];const dates=[];for(const m of line.matchAll(/(?:(20\d{2})\s*[.년/\-]\s*)?(\d{1,2})\s*[.월/\-]\s*(\d{1,2})\s*일?/g)){const d=`${m[1]||year}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;if(validDate(d))dates.push(d)}if(dates.length)lines.push(`${unit}: ${dates.join(/[~～–]/.test(line)?' ~ ':', ')}`)}const merged={};for(const l of lines){const [u,...rest]=l.split(':');(merged[u]??=[]).push(rest.join(':').trim())}return Object.entries(merged).map(([u,v])=>`${u}: ${v.join(', ')}`).join('\n')}
 function syncUploadColor() {

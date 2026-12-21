@@ -228,6 +228,10 @@ footer span{float:right}
 dialog{border:0;border-radius:15px;padding:30px;width:min(580px,90vw);color:#354332;box-shadow:0 20px 100px #0003}
 dialog::backdrop{background:#28321d66}
 dialog p{font-size:13px}
+#dateOverflow{width:min(390px,90vw);padding:26px}
+#dateOverflow h2{margin-bottom:12px}
+#dateOverflow p{margin:0 0 24px;line-height:1.7;word-break:keep-all;color:#596153}
+#dateOverflow button{min-width:72px;padding:10px 16px}
 textarea{width:100%;font:13px/1.8 monospace}
 .modalactions{display:flex;justify-content:flex-end;gap:10px}
 [hidden]{display:none!important}
