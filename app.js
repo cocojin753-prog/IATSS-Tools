@@ -127,6 +127,7 @@ function copyFor(type, count, lang) {
 }
 
 // Measurements shared by the scalable preview, print layout and 300 dpi export.
+const captionInk = '#737373';
 const titlePx = 17.2 * 300 / 72;
 const pageWidth = 3508, pageHeight = 2480, margin = 140;
 const contentWidth = pageWidth - margin * 2;
@@ -136,9 +137,12 @@ const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 function sheetMetrics(count, lang) {
   const en = lang==='en', row = Math.min(136,1660/count);
   // At the reference preview width, 10 and 5 export pixels are about 2 and 1 CSS pixels.
-  // Increase gaps by twice the outer inset change to keep the centers fixed.
-  const inset = en ? 36 : 70, gap = en ? 14 : 58;
-  const pill = en ? Math.min(94, row * .94) : Math.max(50, Math.min(86, row * .83) - 10);
+  // Center the narrower Korean group while keeping each label's width.
+  // English labels shrink symmetrically around their previous centers.
+  const inset = en ? 46 : 90, gap = en ? 34 : 48;
+  // Keep enough height for both lines on dense English sheets.
+  const pill = en ? Math.max(65, Math.min(94, row * .94) - 10)
+                  : Math.max(50, Math.min(86, row * .83) - 10);
   const nameWidth = (teacherWidth - 2*inset - 4*gap) / 5;
   const datePt = en ? 9 : 11;
   const namePt = en ? 8 : 11;
@@ -159,7 +163,7 @@ function renderSheet(type, rows, lang) {
     const s = student(type,id,lang);
     return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
   }).join('')}</div></td>`;
-  return `<article class="sheet" lang="${lang}" style="--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
+  return `<article class="sheet" lang="${lang}" style="--caption-ink:${captionInk};--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
     <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${copy.session}</span></div>
     <h3>Unit ${state.unit} — TURNS Schedule</h3>
     <div class="subtitle"><span>${escapeHTML(copy.subtitle)}</span></div>
@@ -276,14 +280,14 @@ async function download(type,lang) {
   c.fillStyle = '#fff';
   c.fillRect(0, 0, pageWidth, pageHeight);
   c.translate(margin, 0);
-  text('IATSS TRAINEE COURSE', 0, 142, 36);
+  text('IATSS TRAINEE COURSE', 0, 142, 36, captionInk);
   c.textAlign = 'right';
-  text('PERSONAL LESSON · ' + copy.session, contentWidth, 142, 36);
+  text('PERSONAL LESSON · ' + copy.session, contentWidth, 142, 36, captionInk);
   c.textAlign = 'left';
   c.fillStyle = '#555';
   c.fillRect(0, 178, contentWidth, 6);
   text(title, 0, 290, titlePx);
-  text(copy.subtitle, 0, 370, 46, '#444');
+  text(copy.subtitle, 0, 370, 46, captionInk);
   const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
   c.fillStyle = '#f2f2f2';
   c.fillRect(0, tableTop, contentWidth, headingHeight);
