@@ -1,6 +1,41 @@
-<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js" defer></script>
-<header><a class="brand" href="#">IATSS<span>TRAINEE COURSE</span></a><div>트레이니 코스 유닛별 개인 레슨표 작성</div><span class="private">브라우저에 자동 저장</span></header>
-<main><div class="intro"><div><span class="eyebrow">LESSON PLANNER</span><h1>좋은 배움의 순서를 만드세요.</h1><p>유닛 일정과 티처를 입력하면, 균형 있게 섞인 두 장의 레슨표가 완성됩니다.</p></div><span class="paper-icon">Unit<br><b>✳</b></span></div>
+<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=2"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=2" defer></script>
+<header>
+  <a class="brand" href="#" aria-label="IATSS TRAINEE COURSE">
+    <svg viewBox="0 0 120 54" aria-hidden="true" fill="currentColor" font-family="Arial, sans-serif" font-weight="700">
+      <text x="0" y="33" font-size="40" textLength="120" lengthAdjust="spacing">IATSS</text>
+      <text x="2" y="50" font-size="10.5" textLength="116" lengthAdjust="spacing">TRAINEE COURSE</text>
+    </svg>
+  </a>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <span class="eyebrow">LESSON PLANNER</span>
+      <h1>트레이니 코스 유닛별 개인 레슨표 생성</h1>
+      <p>유닛 일정과 티처를 입력하면, 균형 있게 섞인 두 장의 레슨표가 완성됩니다.</p>
+    </div>
+    <svg class="sprig" viewBox="0 0 180 108" fill="none" aria-hidden="true">
+      <defs>
+        <path id="leaf" d="M0 0Q5 -16 32 -15Q18 0 0 0Z"/>
+      </defs>
+      <path d="M12 98Q95 80 148 20" stroke="#959965" stroke-width="1.6"/>
+      <g fill="#a3a575">
+        <use href="#leaf" transform="translate(36 91) rotate(-33) scale(1.3)"/>
+        <use href="#leaf" transform="translate(59 82) rotate(-38) scale(1.33)"/>
+        <use href="#leaf" transform="translate(81 71) rotate(-45) scale(1.27)"/>
+        <use href="#leaf" transform="translate(102 58) rotate(-48) scale(1.12)"/>
+        <use href="#leaf" transform="translate(120 44) rotate(-52)"/>
+        <use href="#leaf" transform="translate(135 33) rotate(-17) scale(1.1)"/>
+      </g>
+      <g fill="#babb8c">
+        <use href="#leaf" transform="translate(44 88) rotate(37) scale(1.35)"/>
+        <use href="#leaf" transform="translate(71 76) rotate(33) scale(1.35)"/>
+        <use href="#leaf" transform="translate(94 63) rotate(27) scale(1.25)"/>
+        <use href="#leaf" transform="translate(113 50) rotate(22) scale(1.13)"/>
+        <use href="#leaf" transform="translate(130 37) rotate(16)"/>
+      </g>
+    </svg>
+  </div>
 <section class="overview"><article class="card schedule"><h2>트레이니 코스 수업 일정</h2><div class="schedule-row"><b>수 · 목 · 금</b><p>오전 <strong>10:00–13:15</strong><br>오후 <strong>18:45–22:00</strong></p></div><div class="schedule-row"><b>토요일</b><p>오전 <strong>10:00–13:00 / 14:00–15:00</strong><br>오후 <strong>12:00–13:00 / 14:00–17:00</strong></p></div><p class="note">합반 12:00–13:00 · 점심 13:00–14:00<br>개인레슨 시작: 오전 10:00 / 오후 평일 18:45, 토 14:00</p></article><article class="card roster"><div class="section-top"><h2>함께하는 학생들</h2><span>이름을 눌러 수정하세요</span></div><div id="rosters"></div><p class="note">김서빈 제외 · 원본의 김서빈 자리는 평일 유서진, 토요일 김인희로 대체</p></article></section>
 <div class="workspace"><section class="card setup"><div class="section-top"><h2>레슨표 만들기</h2><span class="tag">A4 · 2장</span></div><label>유닛 번호<select id="unit"></select></label><div class="importbox"><b>일정 이미지 등록</b><p>이미지는 이 브라우저에 보관됩니다. 인식한 일정은 확인 후 등록하세요.</p><input id="upload" type="file" accept="image/*"><img id="sourceImage" hidden alt="등록한 유닛 일정 이미지"><span id="ocrStatus" role="status"></span><button id="review" class="textbutton" type="button">일정 인식 결과 / 유닛별 일정 편집</button></div><div class="section-top"><label>유닛 수업일</label><button id="addDate" class="textbutton">날짜 추가</button></div><p id="dateNote" class="note"></p><div id="dates"></div><div class="teachers"><label>티처 1<input id="teacher1" placeholder="이름을 입력하세요" autocomplete="off"></label><label>티처 2<input id="teacher2" placeholder="이름을 입력하세요" autocomplete="off"></label></div><p class="note">매일 티처당 5명 · 조합 반복 최소화 · 티처 배정 횟수 균형</p><button class="primary" id="generate" disabled>레슨표 생성</button><p id="validation" class="note" role="status"></p><span class="savehint">입력한 정보는 현재 브라우저에 자동 저장됩니다.</span></section><section class="previewarea"><div class="section-top"><h2>출력 미리보기</h2><span>A4 가로 · 297 × 210 mm</span></div><div id="empty"><div class="empty-sheet"><span>✳</span><div></div><div></div><div></div></div><h3>다음 유닛을 준비할 시간</h3><p>유닛 일정과 두 분의 티처 이름을 입력한 뒤<br>레슨표 생성 버튼을 눌러주세요.</p></div><div id="preview" hidden></div><div id="actions" hidden><button id="edit">다시 수정</button><button id="downloadAM">오전반 PNG 저장</button><button id="downloadPM">오후반 PNG 저장</button><button class="primary" id="print">확인 완료 및 출력</button></div></section></div><footer>IATSS TRAINEE COURSE <span>매일 새로운 조합, 균형 있는 배움.</span></footer></main>
 <dialog id="editModal"><h2>레슨표 수정</h2><p>수정이 필요한 정보를 수정 후 다시 레슨표 생성을 눌러주세요.</p><button class="primary" onclick="this.closest('dialog').close()">확인</button></dialog>
