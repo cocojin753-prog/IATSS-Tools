@@ -29,9 +29,133 @@ function sheetSubtitle(type, count) {
   return `${state.teacher1} & ${state.teacher2} · ${session} · ${count}회 · 레슨 시작 ${start}`;
 }
 const saturdayNote = '토요일 합반 12:00–13:00 · 점심시간 13:00–14:00';
-function renderSheet(type,rows){const title=type==='am'?'오전반':'오후반';return `<article class="sheet ${rows.length>12?'dense':''}"><div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${title}</span></div><h3>Unit ${state.unit} — TURNS Schedule</h3><div class="subtitle">${escapeHTML(sheetSubtitle(type, rows.length))}</div><table class="lesson-table"><thead><tr><th>날짜</th><th>${escapeHTML(state.teacher1)}</th><th>${escapeHTML(state.teacher2)}</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${dateLabel(r.date)}</td>${r.groups.map(group=>`<td><div class="names">${group.map(i=>{const s=student(type,i);return `<span class="namepill" style="background:${s.color}">${escapeHTML(s.name)}</span>`}).join('')}</div></td>`).join('')}</tr>`).join('')}</tbody></table><div class="sheetfoot">왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.<br>${saturdayNote}</div></article>`}
+// Express screen and print measurements as a share of the 300 dpi sheet's content width.
+const pageWidth = 3508, pageHeight = 2480, margin = 140;
+const contentWidth = pageWidth - margin * 2;
+const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / 2;
+const inset = 16, gap = 12, nameWidth = (teacherWidth - 2 * inset - 4 * gap) / 5;
+const tableTop = 430, headingHeight = 106;
+const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
+
+function sheetMetrics(count) {
+  const row = Math.min(136, 1660 / count);
+  return {
+    row,
+    pill: Math.min(102, row * .83),
+    font: Math.min(66, row * .66),
+    date: Math.min(46, row * .6)
+  };
+}
+
+function renderSheet(type, rows) {
+  const title = type === 'am' ? '오전반' : '오후반';
+  const m = sheetMetrics(rows.length);
+  const styles = [
+    ['row', m.row], ['pill', m.pill], ['name-size', m.font], ['date-size', m.date],
+    ['gap', gap], ['inset', inset], ['date-width', dateWidth], ['heading-height', headingHeight]
+  ].map(([key, value]) => `--${key}:${relative(value)}`).join(';');
+  const groupCell = group => `<td><div class="names">${group.map(id => {
+    const s = student(type, id);
+    return `<span class="namepill" style="background:${s.color}"><span>${escapeHTML(s.name)}</span></span>`;
+  }).join('')}</div></td>`;
+  return `<article class="sheet" style="${styles}">
+    <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${title}</span></div>
+    <h3>Unit ${state.unit} — TURNS Schedule</h3>
+    <div class="subtitle">${escapeHTML(sheetSubtitle(type, rows.length))}</div>
+    <table class="lesson-table"><thead><tr><th>날짜</th><th>${escapeHTML(state.teacher1)}</th><th>${escapeHTML(state.teacher2)}</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${dateLabel(r.date)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>
+    <div class="sheetfoot">왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.<br>${saturdayNote}</div>
+  </article>`;
+}
+
+// Only reduce longer edited names when they would cross a slot boundary.
+function fitNames() {
+  const fits = [...document.querySelectorAll('.namepill>span')].map(label => {
+    const ratio = label.parentElement.clientWidth * .94 / label.offsetWidth;
+    return [label, Math.min(1, ratio)];
+  });
+  for (const [label, ratio] of fits) label.style.transform = `scaleX(${ratio})`;
+}
+new ResizeObserver(fitNames).observe($('preview'));
+document.fonts.ready.then(fitNames);
 $('generate').onclick=()=>{if(!validate())return;const dates=selectedDates();generated={am:arrange('am',dates),pm:arrange('pm',dates)};$('preview').innerHTML=renderSheet('am',generated.am)+renderSheet('pm',generated.pm);$('preview').hidden=false;$('empty').hidden=true;$('actions').hidden=false;$('preview').scrollIntoView({behavior:'smooth',block:'start'})};$('edit').onclick=()=>{$('editModal').showModal();$('editModal').addEventListener('close',()=>{$('teacher1').focus()},{once:true})};$('print').onclick=async()=>{await document.fonts.ready;window.print()};
-async function download(type){if(!generated)return;await document.fonts.load('40px Gmarket');await document.fonts.ready;const canvas=document.createElement('canvas');canvas.width=3508;canvas.height=2480;const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,3508,2480);const x=170,w=3168;const text=(s,x,y,size=38,color='#30402c')=>{c.font=`${size}px Gmarket, sans-serif`;c.fillStyle=color;c.fillText(s,x,y)};text('IATSS TRAINEE COURSE',x,160,34,'#566747');text(type==='am'?'오전반':'오후반',3000,160,34);c.fillStyle='#566747';c.fillRect(x,195,w,5);text(`Unit ${state.unit} — TURNS Schedule`,x,310,76);const rows=generated[type];c.font='42px Gmarket, sans-serif';c.fillStyle='#616a57';c.fillText(sheetSubtitle(type, rows.length),x,395,w);const top=475,rowH=Math.min(125,1650/(rows.length+1));const dateW=570,colW=(w-dateW)/2;const line=(a,b,d,e)=>{c.strokeStyle='#d4d5c6';c.lineWidth=3;c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()};c.fillStyle='#f2f2e7';c.fillRect(x,top,w,rowH);text('날짜',x+50,top+rowH*.64,36);text(state.teacher1,x+dateW+50,top+rowH*.64,38);text(state.teacher2,x+dateW+colW+50,top+rowH*.64,38);rows.forEach((row,r)=>{let y=top+rowH*(r+1);text(dateLabel(row.date),x+50,y+rowH*.58,34);row.groups.forEach((g,t)=>{const gap=14,pillW=(colW-60-gap*4)/5;g.forEach((id,k)=>{const st=student(type,id),px=x+dateW+colW*t+30+k*(pillW+gap);c.fillStyle=st.color;c.beginPath();c.roundRect(px,y+rowH*.23,pillW,rowH*.53,15);c.fill();const size=Math.min(34,(pillW-15)/Math.max(st.name.length,3));c.font=`${size}px Gmarket, sans-serif`;c.fillStyle='#374233';c.fillText(st.name,px+(pillW-c.measureText(st.name).width)/2,y+rowH*.58)})})});for(let r=0;r<=rows.length+1;r++)line(x,top+r*rowH,x+w,top+r*rowH);for(const dx of [0,dateW,dateW+colW,w])line(x+dx,top,x+dx,top+rowH*(rows.length+1));const foot=top+rowH*(rows.length+1)+85;text('왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.',x,foot,30,'#646c5a');text(saturdayNote,x,foot+60,28,'#646c5a');canvas.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`IATSS_Unit${state.unit}_${type==='am'?'오전반':'오후반'}_A4.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png')}
+async function download(type) {
+  if (!generated) return;
+  await document.fonts.load('66px Gmarket');
+  await document.fonts.ready;
+  const rows = generated[type], m = sheetMetrics(rows.length);
+  const canvas = document.createElement('canvas');
+  canvas.width = pageWidth;
+  canvas.height = pageHeight;
+  const c = canvas.getContext('2d');
+  const ink = '#30402c', olive = '#566747';
+  const text = (s, x, y, size, color = ink, max = contentWidth) => {
+    c.font = `${size}px Gmarket, sans-serif`;
+    c.fillStyle = color;
+    c.fillText(s, x, y, max);
+  };
+  const centered = (s, x, y, size, width) => {
+    c.font = `${size}px Gmarket, sans-serif`;
+    const bounds = c.measureText(s);
+    const offset = (bounds.actualBoundingBoxAscent - bounds.actualBoundingBoxDescent) / 2;
+    text(s, x, y + offset, size, ink, width * .94);
+  };
+  const line = (x1, y1, x2, y2) => {
+    c.strokeStyle = '#d4d5c6';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(x1, y1);
+    c.lineTo(x2, y2);
+    c.stroke();
+  };
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, pageWidth, pageHeight);
+  c.translate(margin, 0);
+  text('IATSS TRAINEE COURSE', 0, 142, 36, olive);
+  c.textAlign = 'right';
+  text('PERSONAL LESSON · ' + (type === 'am' ? '오전반' : '오후반'), contentWidth, 142, 36, olive);
+  c.textAlign = 'left';
+  c.fillStyle = olive;
+  c.fillRect(0, 178, contentWidth, 6);
+  text(`Unit ${state.unit} — TURNS Schedule`, 0, 290, 80);
+  text(sheetSubtitle(type, rows.length), 0, 370, 46, '#616a57');
+  const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
+  c.fillStyle = '#f2f2e7';
+  c.fillRect(0, tableTop, contentWidth, headingHeight);
+  c.textAlign = 'center';
+  centered('날짜', dateWidth / 2, tableTop + headingHeight / 2, 48, dateWidth);
+  [state.teacher1, state.teacher2].forEach((name, i) =>
+    centered(name, dateWidth + teacherWidth * (i + .5), tableTop + headingHeight / 2, 54, teacherWidth));
+  rows.forEach((row, r) => {
+    const mid = bodyTop + (r + .5) * m.row;
+    centered(dateLabel(row.date), dateWidth / 2, mid, m.date, dateWidth);
+    row.groups.forEach((group, t) => {
+      group.forEach((id, k) => {
+        const s = student(type, id);
+        const left = dateWidth + teacherWidth * t + inset + k * (nameWidth + gap);
+        c.fillStyle = s.color;
+        c.beginPath();
+        c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
+        c.fill();
+        centered(s.name, left + nameWidth / 2, mid, m.font, nameWidth);
+      });
+    });
+  });
+  line(0, tableTop, contentWidth, tableTop);
+  for (let r = 0; r <= rows.length; r++) line(0, bodyTop + r * m.row, contentWidth, bodyTop + r * m.row);
+  for (const x of [0, dateWidth, dateWidth + teacherWidth, contentWidth]) line(x, tableTop, x, end);
+  c.textAlign = 'left';
+  text('왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.', 0, end + 79, 34, '#646c5a');
+  text(saturdayNote, 0, end + 137, 34, '#646c5a');
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = `IATSS_Unit${state.unit}_${type==='am'?'오전반':'오후반'}_A4.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
+}
 $('downloadAM').onclick=()=>download('am');$('downloadPM').onclick=()=>download('pm');
 function calendarString(){return Object.entries(state.calendar).map(([unit,dates])=>`${unit}: ${dates.join(', ')}`).join('\n')}
 $('review').onclick=()=>{$('calendarText').value=state.draft||calendarString();$('calendarError').textContent='';$('calendarModal').showModal()};
