@@ -8,7 +8,123 @@ let state;try{state={...initial,...JSON.parse(localStorage.getItem('iatss-planne
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function persist(){try{localStorage.setItem('iatss-planner-v1',JSON.stringify(state));return true}catch{$('validation').textContent='브라우저 저장 공간이 부족합니다. 이미지를 더 작은 크기로 등록해 주세요.';return false}}
 function invalidate(){generated=null;$('audit').hidden=true;$('actions').hidden=true;$('preview').hidden=true;$('empty').hidden=false;validate()}
-function roster(){ $('rosters').innerHTML='';for(const [type,label] of [['am','오전반'],['pm','오후반']]){const row=document.createElement('div');row.className='roster-line';const title=document.createElement('b');title.textContent=label;row.append(title);const chips=document.createElement('div');chips.className='chips';state[type].forEach((name,i)=>{const input=document.createElement('input');input.className='student';input.value=name;input.style.background=colors[(type==='am'?0:10)+i];input.setAttribute('aria-label',`${label} ${i+1}번 학생`);input.oninput=()=>{state[type][i]=input.value;persist();invalidate()};chips.append(input)});row.append(chips);$('rosters').append(row)}}
+let rosterLang = state.rosterLang === 'en' ? 'en' : 'ko';
+function setRosterLabel(container, type, index) {
+  const {lines} = student(type,index,rosterLang);
+  const caption = container.querySelector('.student-label');
+  caption.replaceChildren();
+  for (const text of lines) {
+    const line = document.createElement('span');
+    line.textContent = text;
+    caption.append(line);
+  }
+  container.title = lines.join(' ');
+  container.querySelector('input').value = container.title;
+}
+function fitRoster() {
+  const lines = $('rosters').querySelectorAll('.student-label>span');
+  const fits = Array.from(lines,line=>[line, Math.min(1,(line.parentElement.clientWidth-4)/Math.max(line.offsetWidth,1))]);
+  for (const [line,ratio] of fits) line.style.transform = `scaleX(${ratio})`;
+}
+function commitStudent(container, type, index) {
+  const input = container.querySelector('input');
+  const next = input.value.trim().replace(/\s+/g,' ');
+  const old = state[type][index].trim();
+  const english = rosterLang==='en';
+  const previous = english ? studentEnglish(type,index) : old;
+  const duplicated = !english && next!==old && [...state.am,...state.pm].some(n=>n.trim()===next);
+  $('nameStatus').textContent = '';
+  if (!next || duplicated) {
+    $('nameStatus').textContent = duplicated ? '이미 등록된 학생입니다. 다른 이름을 입력해 주세요.' : '이름을 비울 수 없어 이전 이름을 유지했습니다.';
+    input.value = previous;
+    return;
+  }
+  input.value=next;
+  if (next===previous) return;
+  if (english) {
+    state.studentSpellings ??= {};
+    state.studentSpellings[type+index] = next;
+  } else {
+    // Keep an explicitly edited English spelling associated with this student's slot.
+    const custom = state.english?.['student:'+old];
+    if (custom) {
+      state.studentSpellings ??= {};
+      state.studentSpellings[type+index] ??= custom;
+    }
+    state[type][index] = next;
+  }
+  setRosterLabel(container,type,index);
+  fitRoster();
+  validate();
+  persist();
+  if (generated) {
+    const stats = {am:auditClass(generated.am,rotation.value),pm:auditClass(generated.pm,rotation.value)};
+    renderAudit(stats,generated.am.length);
+    refreshSheets();
+  }
+}
+function roster() {
+  const root = $('rosters');
+  root.replaceChildren();
+  root.lang = rosterLang;
+  for (const btn of $('rosterLanguages').children) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.language===rosterLang));
+  }
+  for (const [type,label] of [['am','오전반'],['pm','오후반']]) {
+    const row=document.createElement('div'), title=document.createElement('b'), chips=document.createElement('div');
+    row.className='roster-line';
+    title.textContent=label;
+    title.lang='ko';
+    chips.className='chips';
+    state[type].forEach((_,i)=>{
+      const container=document.createElement('div'), caption=document.createElement('span'), input=document.createElement('input');
+      container.className='student-cell';
+      container.style.background=colors[(type==='am'?0:10)+i];
+      caption.className='student-label';
+      caption.setAttribute('aria-hidden','true');
+      input.className='student';
+      input.autocomplete='off';
+      input.spellcheck=false;
+      input.enterKeyHint='done';
+      input.setAttribute('aria-label',`${label} ${i+1}번 학생 ${rosterLang==='ko'?'한글':'영문'} 이름`);
+      input.onfocus=()=>{
+        $('nameStatus').textContent='';
+        const rect=container.getBoundingClientRect();
+        const bounds=root.getBoundingClientRect();
+        const width=Math.min(184,bounds.width-12);
+        const left=Math.max(bounds.left+6,Math.min(rect.left+rect.width/2-width/2,bounds.right-width-6));
+        input.style.setProperty('--edit-left',(left-rect.left)+'px');
+        input.style.setProperty('--edit-width',width+'px');
+        input.select();
+      };
+      input.onkeydown=event=>{
+        if (event.isComposing || event.keyCode===229) return;
+        if (event.key==='Escape') input.value=container.title;
+        if (event.key==='Escape' || event.key==='Enter') {
+          event.preventDefault();
+          input.blur();
+        }
+      };
+      input.onblur=()=>commitStudent(container,type,i);
+      container.append(caption,input);
+      setRosterLabel(container,type,i);
+      chips.append(container);
+    });
+    row.append(title,chips);
+    root.append(row);
+  }
+  fitRoster();
+}
+$('rosterLanguages').onclick = event=>{
+  const lang=event.target.dataset.language;
+  if (!lang || lang===rosterLang) return;
+  $('nameStatus').textContent='';
+  state.rosterLang=rosterLang=lang;
+  roster();
+  persist();
+};
+new ResizeObserver(fitRoster).observe($('rosters'));
+document.fonts.ready.then(fitRoster);
 function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s))&&new Date(s).toISOString().slice(0,10)===s}
 function day(s){return new Date(s+'T12:00:00').getDay()}
 function selectedDates(){return [...(state.calendar[state.unit]||[])].sort()}
@@ -99,9 +215,12 @@ function englishName(source, role) {
   }
   return name.replace(/[가-힣]+/g,transliterate);
 }
+function studentEnglish(type,id) {
+  return state.studentSpellings?.[type+id] || englishName(state[type][id],'student');
+}
 function student(type, id, lang) {
   const name = state[type][id].trim();
-  const text = lang==='en' ? englishName(name,'student') : name;
+  const text = lang==='en' ? studentEnglish(type,id) : name;
   // Keep the given name together for family-name-first spellings.
   const familyFirst = /^(Hwang|Lee|Choi) /i.test(text);
   const split = familyFirst ? text.indexOf(' ') : text.lastIndexOf(' ');
@@ -111,32 +230,21 @@ function student(type, id, lang) {
 $('editEnglish').onclick = () => {
   const fields = $('englishFields');
   fields.replaceChildren();
-  for (const [title, type, names] of [
-    ['티처','teacher',[state.teacher1,state.teacher2]],['오전반','am',state.am],['오후반','pm',state.pm]
-  ]) {
-    const set = document.createElement('fieldset');
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    set.append(legend);
-    names.forEach((source,i) => {
-      const name = source.trim(), role = type==='teacher' ? 'teacher' : 'student';
-      const label = document.createElement('label'), tag = document.createElement('span');
-      tag.textContent = name || title+' '+(i+1);
-      if (role==='student') tag.style.background = colors[(type==='am'?0:10)+i];
-      const input = document.createElement('input');
-      input.value = input.defaultValue = englishName(name,role);
-      input.placeholder = name ? '영문 이름' : '먼저 이름을 입력하세요';
-      input.disabled = !name;
-      input.required = true;
-      input.pattern = '.*\\S.*';
-      input.dataset.key = role+':'+name;
-      input.autocomplete = 'off';
-      label.append(tag,input);
-      set.append(label);
-    });
-    fields.append(set);
-  }
-  fields.scrollTop = 0;
+  [state.teacher1,state.teacher2].forEach((source,i)=>{
+    const name=source.trim();
+    const label=document.createElement('label'), tag=document.createElement('span');
+    tag.textContent=name || '티처 '+(i+1);
+    const input=document.createElement('input');
+    input.value=input.defaultValue=englishName(name,'teacher');
+    input.placeholder=name ? '영문 이름' : '먼저 이름을 입력하세요';
+    input.disabled=!name;
+    input.required=true;
+    input.pattern='.*\\S.*';
+    input.dataset.key='teacher:'+name;
+    input.autocomplete='off';
+    label.append(tag,input);
+    fields.append(label);
+  });
   $('englishModal').showModal();
 };
 $('cancelEnglish').onclick = () => $('englishModal').close();
