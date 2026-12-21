@@ -132,6 +132,14 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .importbox img{max-height:180px;width:100%;object-fit:contain;margin-top:10px}
 .textbutton{border:0;padding:5px 0;color:#895820;background:transparent;font-size:13px}
 #ocrStatus{font-size:13px;display:block;line-height:1.6;margin-top:8px}
+#dateHelp{margin:3px 0 10px;line-height:1.65;word-break:keep-all}
+#dateNote{font-size:12px;line-height:1.5;color:#536549;margin:0 0 10px}
+#datePages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin:13px 0 4px}
+#datePages button{display:grid;place-items:center;min-width:32px;height:32px;padding:0 6px;line-height:1;border-color:transparent;font:500 14px Arial,sans-serif}
+#datePages button:is(:first-child,:last-child){font-size:23px;border-color:#deddd2;padding-bottom:3px}
+#datePages button[aria-current]{background:#46583e;color:#fff;font-weight:700}
+#datePages button:disabled{background:#faf9f6;border-color:#eeede6;color:#b6b7ad}
+#datePages button:focus-visible{outline:2px solid #b98043;outline-offset:1px}
 .date-row{display:flex;gap:5px}
 .date-row input{padding:8px;flex:1;min-width:0}
 .date-row button{padding:5px 9px}

@@ -3,11 +3,69 @@ const colors=[
   '#f5d9df','#e3eacb','#d7e6fa','#f7dfc7','#e7daf7','#cceae2','#fae9b4','#d4ebef','#f1dce9','#dce4cb',
   '#daf1ff','#ffe2d6','#e8deff','#dcf6e0','#fff0d7','#d5f5f0','#f4dfff','#e1e6ff','#ffe1ed','#eff6ce'
 ];
-const initial={am:['강윤희','최지윤','박건희','김나래','이도진','황선영','박연주','이숙영','이종원','정예진'],pm:['고찬영','전혜영','장지원','채은희','류도준','박진영','이지혜','전민옥','유서진','김인희'],unit:5,teacher1:'',teacher2:'',calendar:{5:['2026-10-10','2026-10-14','2026-10-15','2026-10-16','2026-10-17','2026-10-21','2026-10-22','2026-10-23','2026-10-24','2026-10-28','2026-10-29','2026-10-30']},source:'',draft:''};
-let state;try{state={...initial,...JSON.parse(localStorage.getItem('iatss-planner-v1')||'{}')}}catch{state=structuredClone(initial)}let generated=null;
+const pageSize = 12;
+const calendarVersion = '2026-2029.1';
+// Inclusive MMDD ranges from the course calendar. Breaks are omitted.
+const terms = {
+   1: '2026 0117 0121-0124 0128-0131 0204-0207 0225-0228 0304-0307',
+   2: '2026 0418 0422-0425 0429-0502 0506-0509 0513-0516 0520-0523',
+   3: '2026 0606 0610-0613 0617-0620 0624-0627 0701-0704 0708-0711',
+   4: '2026 0815 0819-0822 0826-0829 0902-0905 0909-0912 0916-0919',
+   5: '2026 1010 1014-1017 1021-1024 1028-1031 1104-1107 1111-1114',
+   6: '2027 0109 0113-0116 0120-0123 0127-0130 0210-0213 0217-0220',
+   7: '2027 0508 0512-0515 0519-0522 0526-0529 0602-0605 0609-0612',
+   8: '2027 0626 0630-0703 0707-0710 0714-0717 0721-0724 0728-0731',
+   9: '2027 0814 0818-0821 0825-0828 0901-0904 0908-0910 0922-0925',
+  10: '2027 1009 1013-1016 1020-1023 1027-1030 1103-1106 1110-1113 1117-1120',
+  11: '2028 0108 0112-0115 0119-0122 0202-0205 0209-0212 0216-0219',
+  12: '2028 0422 0426-0429 0503-0506 0510-0513 0517-0520 0524-0527',
+  13: '2028 0610 0614-0617 0621-0624 0628-0701 0705-0708 0712-0715',
+  14: '2028 0819 0823-0826 0830-0902 0906-0909 0913-0916 0920-0923',
+  15: '2028 1014 1018-1021 1025-1028 1101-1104 1108-1111 1115-1118',
+  16: '2029 0106 0110-0113 0117-0120 0124-0127 0131-0203 0207-0209 0217',
+  17: '2029 0407 0411-0414 0418-0421 0425-0428 0502-0505 0509-0512',
+  18: '2029 0526 0530-0602 0606-0609 0613-0616 0620-0623 0627-0630',
+  19: '2029 0811 0815-0818 0822-0825 0829-0901 0905-0908 0912-0915',
+  20: '2029 1013 1017-1020 1024-1027 1031-1103 1107-1110 1114-1117'
+};
+function expandTerm(term) {
+  const [year,...blocks] = term.split(' ');
+  const utc = mmdd=>Date.UTC(+year,+mmdd.slice(0,2)-1,+mmdd.slice(2));
+  const dates = [];
+  for (const block of blocks) {
+    const [start,end=start] = block.split('-');
+    for (let t=utc(start); t<=utc(end); t+=86400000)
+      dates.push(new Date(t).toISOString().slice(0,10));
+  }
+  return dates;
+}
+const courseCalendar = Object.fromEntries(Object.entries(terms).map(([n,term])=>[n,expandTerm(term)]));
+const initial={am:['강윤희','최지윤','박건희','김나래','이도진','황선영','박연주','이숙영','이종원','정예진'],pm:['고찬영','전혜영','장지원','채은희','류도준','박진영','이지혜','전민옥','유서진','김인희'],unit:11,teacher1:'',teacher2:'',calendar:courseCalendar,calendarVersion,source:'',draft:''};
+function loadState() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('iatss-planner-v1')); } catch {}
+  const next = {...structuredClone(initial), ...saved};
+  if (saved && saved.calendarVersion !== calendarVersion) {
+    // Replace the old partial calendar once. Keep local names, image and extra units.
+    next.previousCalendar = saved.calendar;
+    next.calendar = {...saved.calendar, ...structuredClone(courseCalendar)};
+    next.unit = initial.unit;
+    next.calendarVersion = calendarVersion;
+  }
+  return next;
+}
+const state = loadState();
+let generated = null;
+let datePage = 0;
+const pageResults = new Map();
+const startingOrders = new Map();
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function persist(){try{localStorage.setItem('iatss-planner-v1',JSON.stringify(state));return true}catch{$('validation').textContent='브라우저 저장 공간이 부족합니다. 이미지를 더 작은 크기로 등록해 주세요.';return false}}
-function invalidate(){generated=null;$('audit').hidden=true;$('actions').hidden=true;$('preview').hidden=true;$('empty').hidden=false;validate()}
+function invalidate(clearPages=true){
+  if (clearPages) { pageResults.clear(); startingOrders.clear(); }
+  generated=null;
+  $('preview').replaceChildren();
+  $('audit').hidden=true;$('actions').hidden=true;$('preview').hidden=true;$('empty').hidden=false;validate()}
 let rosterLang = state.rosterLang === 'en' ? 'en' : 'ko';
 function setRosterLabel(container, type, index) {
   const {lines} = student(type,index,rosterLang);
@@ -127,10 +185,103 @@ new ResizeObserver(fitRoster).observe($('rosters'));
 document.fonts.ready.then(fitRoster);
 function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s))&&new Date(s).toISOString().slice(0,10)===s}
 function day(s){return new Date(s+'T12:00:00').getDay()}
-function selectedDates(){return [...(state.calendar[state.unit]||[])].sort()}
-function datesUI(){const list=state.calendar[state.unit]||[];$('dates').innerHTML='';$('dateNote').textContent=list.length?`${list.length}회 수업 · 날짜를 눌러 개별 수정 가능${state.unit==5?' · 첨부 표 기준(연도 2026)':''}`:'등록된 일정이 없습니다. 일정 이미지를 등록하거나 날짜를 추가하세요.';list.forEach((date,i)=>{const row=document.createElement('div');row.className='date-row';const input=document.createElement('input');input.type='date';input.value=date;input.setAttribute('aria-label',`${i+1}번째 수업일`);input.onchange=()=>{list[i]=input.value;persist();invalidate()};const del=document.createElement('button');del.textContent='×';del.setAttribute('aria-label','날짜 삭제');del.onclick=()=>{list.splice(i,1);datesUI();persist();invalidate()};row.append(input,del);$('dates').append(row)});validate()}
-function validate(){const ds=selectedDates();describeRotation(ds.length);const allNames=[...state.am,...state.pm];let msg='';if(!ds.length)msg='수업일을 등록해 주세요.';else if(ds.length>24)msg='유닛당 수업일은 24개 이하로 등록해 주세요.';else if(ds.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))msg='수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.';else if(new Set(ds).size!==ds.length)msg='중복된 수업일을 정리해 주세요.';else if(allNames.some(n=>!n.trim()))msg='학생 이름을 모두 입력해 주세요.';else if(new Set(allNames.map(n=>n.trim())).size!==20)msg='서로 다른 학생 이름 20개를 입력해 주세요.';else if(!state.teacher1.trim()||!state.teacher2.trim())msg='두 분의 티처 이름을 입력해 주세요.';else if(state.teacher1.trim()===state.teacher2.trim())msg='서로 다른 두 분의 티처 이름을 입력해 주세요.';$('generate').disabled=!!msg;$('validation').textContent=msg;return !msg}
-for(let i=1;i<=30;i++)$('unit').add(new Option(`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}$('addDate').onclick=()=>{(state.calendar[state.unit]??=[]).push('');datesUI();persist();invalidate()};
+function unitDates() { return state.calendar[state.unit] ??= []; }
+function pageStarts() {
+  const total = unitDates().length;
+  if (state.unit===10 && total===25) return [0,8,16];
+  return Array.from({length:Math.max(1,Math.ceil(total/pageSize))},(_,i)=>i*pageSize);
+}
+function pageCount() { return pageStarts().length; }
+function selectedDates() {
+  const starts = pageStarts();
+  return unitDates().slice(starts[datePage],starts[datePage+1]);
+}
+function showDatePage(page) {
+  if (page===datePage || page<0 || page>=pageCount()) return;
+  datePage = page;
+  invalidate(false);
+  datesUI();
+  const current = pageResults.get(datePage);
+  if (current) showResult(current);
+  $('datePages').querySelector('[aria-current]').focus({preventScroll:true});
+}
+function renderPager() {
+  const root = $('datePages'), total = pageCount();
+  root.replaceChildren();
+  root.hidden = total===1;
+  function button(label, page, title) {
+    const btn = document.createElement('button');
+    btn.type='button';
+    btn.textContent = label;
+    btn.setAttribute('aria-label',title);
+    if (page===datePage) btn.setAttribute('aria-current','page');
+    btn.disabled = page<0 || page>=total;
+    btn.onclick = ()=>showDatePage(page);
+    root.append(btn);
+  }
+  button('‹',datePage-1,'이전 수업일 페이지');
+  for (let i=0;i<total;i++) button(String(i+1),i,`수업일 ${i+1}페이지`);
+  button('›',datePage+1,'다음 수업일 페이지');
+}
+function datesUI() {
+  const list = unitDates();
+  datePage = Math.min(datePage,pageCount()-1);
+  const start = pageStarts()[datePage], dates = selectedDates();
+  $('dates').replaceChildren();
+  const range = dates.length===1 ? String(start+1) : `${start+1}–${start+dates.length}`;
+  $('dateNote').textContent = list.length
+    ? `총 ${list.length}회 중 ${range}회차 · 현재 페이지 ${dates.length}일`
+    : '등록된 일정이 없습니다. 날짜를 추가하거나 일정을 등록하세요.';
+  renderPager();
+  dates.forEach((date,index)=>{
+    const i = start+index;
+    const row = document.createElement('div');
+    row.className='date-row';
+    const input = document.createElement('input');
+    input.type='date';
+    input.value=date;
+    input.setAttribute('aria-label',`${i+1}번째 수업일`);
+    input.onchange=()=>{
+      list[i]=input.value;
+      invalidate();
+      persist();
+    };
+    input.onblur=()=>{
+      if (!input.value || list[i]!==input.value || list[i]===date) return;
+      const value=list[i];
+      list.sort((a,b)=>Number(!a)-Number(!b) || a.localeCompare(b));
+      if (list[i]!==value) {
+        datePage=pageStarts().filter(start=>start<=list.indexOf(value)).length-1;
+        invalidate();
+        datesUI();
+        persist();
+      }
+    };
+    const del=document.createElement('button');
+    del.textContent='×';
+    del.setAttribute('aria-label',`${i+1}번째 수업일 삭제`);
+    del.onclick=()=>{
+      list.splice(i,1);
+      datesUI();
+      persist();
+      invalidate();
+    };
+    row.append(input,del);
+    $('dates').append(row);
+  });
+  validate();
+}
+$('addDate').onclick=()=>{
+  const list=unitDates();
+  list.push('');
+  datePage=pageCount()-1;
+  datesUI();
+  persist();
+  invalidate();
+  $('dates').lastElementChild.querySelector('input').focus();
+};
+function validate(){const ds=selectedDates();describeRotation(ds.length);const allNames=[...state.am,...state.pm];let msg='';if(!ds.length)msg='수업일을 등록해 주세요.';else if(ds.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))msg='수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.';else if(ds.some(d=>unitDates().indexOf(d)!==unitDates().lastIndexOf(d)))msg='중복된 수업일을 정리해 주세요.';else if(allNames.some(n=>!n.trim()))msg='학생 이름을 모두 입력해 주세요.';else if(new Set(allNames.map(n=>n.trim())).size!==20)msg='서로 다른 학생 이름 20개를 입력해 주세요.';else if(!state.teacher1.trim()||!state.teacher2.trim())msg='두 분의 티처 이름을 입력해 주세요.';else if(state.teacher1.trim()===state.teacher2.trim())msg='서로 다른 두 분의 티처 이름을 입력해 주세요.';$('generate').disabled=!!msg;$('validation').textContent=msg;return !msg}
+for(let i=1;i<=30;i++)$('unit').add(new Option(`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datePage=0;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}
 // Each pair of lesson dates gives every student exactly one turn with each teacher.
 function shuffled(values) {
   const a = [...values];
@@ -166,20 +317,19 @@ function lessonOrder(group, history) {
   return ordered;
 }
 
-function arrange(type, dates, mode='mix') {
-  const ids = shuffled([0,1,2,3,4,5,6,7,8,9]);
+function arrange(type, dates, mode='mix', ids=shuffled([0,1,2,3,4,5,6,7,8,9]), priorSwaps=0) {
   const teams = [ids.slice(0,5),ids.slice(5)];
   const history = ids.map(()=>({last:-1, slots:[0,0,0,0,0]}));
-  let queues = [[],[]];
+  // Advance the swap order, without creating lessons for unseen pages.
+  // Swapping the same slot twice cancels out, so ten swaps form one cycle.
+  let slot=0;
+  function swap() {
+    [teams[0][slot],teams[1][slot]] = [teams[1][slot],teams[0][slot]];
+    slot=(slot+1)%5;
+  }
+  if (mode==='mix') for (let i=0;i<priorSwaps%10;i++) swap();
   return dates.map((date,day)=>{
-    if (mode==='mix' && day>0 && day%2===0) {
-      // Swap one student from each group only BETWEEN pairs. Draw without
-      // replacement, so all ten have one repeat before any has a second.
-      if (!queues[0].length) queues = teams.map(shuffled);
-      const [a,b] = queues.map(q=>q.pop());
-      teams[0][teams[0].indexOf(a)]=b;
-      teams[1][teams[1].indexOf(b)]=a;
-    }
+    if (mode==='mix' && day>0 && day%2===0) swap();
     const groups = [teams[day%2],teams[1-day%2]].map(team=>lessonOrder(team,history));
     return {date,groups};
   });
@@ -384,7 +534,7 @@ function describeRotation(days) {
   const rule = rotation.value==='strict'
     ? '같은 조 5명이 매 수업일 티처를 바꿉니다.'
     : '두 수업일마다 양쪽 조에서 한 명씩 맞바꿉니다.';
-  $('rotationNote').textContent = rule + (days>0 && days<=24 ? ' '+split : '');
+  $('rotationNote').textContent = rule + (days>0 && days<=pageSize ? ' '+split : '');
 }
 
 // Count the actual assignments, including repeats across weekends or breaks.
@@ -421,11 +571,28 @@ function renderAudit(stats, days) {
   $('audit').hidden=false;
 }
 refreshSheets();
+// Each complete page has an even number of days. Alternate at its boundary
+// and continue the exchange cycle, even when pages are opened out of order.
+function arrangePage(type, dates, mode) {
+  const otherPages = pageResults.size - Number(pageResults.has(datePage));
+  if (!otherPages) startingOrders.set(type,shuffled([0,1,2,3,4,5,6,7,8,9]));
+  const priorSwaps = pageStarts()[datePage]/2 - datePage;
+  const ids = startingOrders.get(type);
+  // On a 12-day cycle all five pairs have exchanged sides. Vary the next
+  // exchange order while preserving the team on each side of the break.
+  const order = priorSwaps && priorSwaps%5===0
+    ? [...shuffled(ids.slice(0,5)),...shuffled(ids.slice(5))] : ids;
+  return arrange(type,dates,mode,order,priorSwaps);
+}
 $('generate').onclick = () => {
   if (!validate()) return;
   const dates=selectedDates();
   const mode=rotation.value;
-  const next={am:arrange('am',dates,mode),pm:arrange('pm',dates,mode)};
+  const next={am:arrangePage('am',dates,mode),pm:arrangePage('pm',dates,mode)};
+  if (showResult(next)) document.querySelector('.preview-tools').scrollIntoView({behavior:'smooth',block:'start'});
+};
+function showResult(next) {
+  const mode=rotation.value;
   const stats={am:auditClass(next.am,mode),pm:auditClass(next.pm,mode)};
   if (!stats.am || !stats.pm) {
     invalidate();
@@ -433,10 +600,11 @@ $('generate').onclick = () => {
     return;
   }
   generated=next;
-  renderAudit(stats,dates.length);
+  pageResults.set(datePage,next);
+  renderAudit(stats,next.am.length);
   refreshSheets();
-  document.querySelector('.preview-tools').scrollIntoView({behavior:'smooth',block:'start'});
-};
+  return true;
+}
 $('edit').onclick=()=>{$('editModal').showModal();$('editModal').addEventListener('close',()=>{$('teacher1').focus()},{once:true})};
 $('print').onclick=async()=>{await document.fonts.ready;window.print()};
 // Set the physical print size even when the browser exports canvas PNGs at 96 dpi.
@@ -462,7 +630,7 @@ async function download(type,lang) {
   const rows = generated[type], m = sheetMetrics(rows.length,lang);
   const copy = copyFor(type,lang);
   const {nameWidth,gap,inset} = m;
-  const fileName = 'IATSS_Unit'+state.unit+'_'+(lang==='ko'?sessions.ko[type]:copy.session+'_EN')+'_A4.png';
+  const fileName = 'IATSS_Unit'+state.unit+(pageCount()>1?'_p'+(datePage+1):'')+'_'+(lang==='ko'?sessions.ko[type]:copy.session+'_EN')+'_A4.png';
   const names = state[type].map((_,i)=>student(type,i,lang));
   await document.fonts.load(`${m.namePx}px Gmarket`);
   await document.fonts.ready;
@@ -544,9 +712,9 @@ async function download(type,lang) {
 }
 function calendarString(){return Object.entries(state.calendar).map(([unit,dates])=>`${unit}: ${dates.join(', ')}`).join('\n')}
 $('review').onclick=()=>{$('calendarText').value=state.draft||calendarString();$('calendarError').textContent='';$('calendarModal').showModal()};
-function parseCalendar(text){const result={};for(const line of text.split('\n').filter(l=>l.trim())){const match=line.match(/^\s*(?:unit\s*)?(\d+)\s*[:：]\s*(.+)$/i);if(!match)throw Error('각 줄을 “유닛 번호: YYYY-MM-DD, YYYY-MM-DD” 형식으로 입력해 주세요.');const unit=+match[1];if(unit<1||unit>30)throw Error('유닛 번호는 1~30 사이로 입력해 주세요.');const found=match[2].match(/\d{4}-\d{2}-\d{2}/g)||[];let dates=found;if(/[~～–]/.test(match[2])&&found.length===2){if(!found.every(validDate)||found[0]>found[1])throw Error('날짜 범위를 확인해 주세요.');dates=[];const d=new Date(found[0]+'T12:00:00');for(let n=0;n<366&&d<=new Date(found[1]+'T12:00:00');n++,d.setDate(d.getDate()+1)){if([3,4,5,6].includes(d.getDay()))dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}}if(!dates.length||dates.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))throw Error(`Unit ${unit}: 수·목·금·토의 유효한 날짜를 입력해 주세요.`);if(dates.length>24)throw Error('A4 한 장에 출력할 수 있도록 유닛당 수업일은 24개 이하로 등록해 주세요.');result[unit]=[...new Set(dates)].sort()}if(!Object.keys(result).length)throw Error('일정을 입력해 주세요.');return result}
-$('saveCalendar').onclick=()=>{try{const parsed=parseCalendar($('calendarText').value);state.calendar={...state.calendar,...parsed};state.draft='';persist();datesUI();invalidate();$('calendarModal').close()}catch(e){$('calendarError').textContent=e.message}};
+function parseCalendar(text){const result={};for(const line of text.split('\n').filter(l=>l.trim())){const match=line.match(/^\s*(?:unit\s*)?(\d+)\s*[:：]\s*(.+)$/i);if(!match)throw Error('각 줄을 “유닛 번호: YYYY-MM-DD, YYYY-MM-DD” 형식으로 입력해 주세요.');const unit=+match[1];if(unit<1||unit>30)throw Error('유닛 번호는 1~30 사이로 입력해 주세요.');const found=match[2].match(/\d{4}-\d{2}-\d{2}/g)||[];let dates=found;if(/[~～–]/.test(match[2])&&found.length===2){if(!found.every(validDate)||found[0]>found[1])throw Error('날짜 범위를 확인해 주세요.');dates=[];const d=new Date(found[0]+'T12:00:00');for(let n=0;n<366&&d<=new Date(found[1]+'T12:00:00');n++,d.setDate(d.getDate()+1)){if([3,4,5,6].includes(d.getDay()))dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}}if(!dates.length||dates.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))throw Error(`Unit ${unit}: 수·목·금·토의 유효한 날짜를 입력해 주세요.`);result[unit]=[...new Set(dates)].sort()}if(!Object.keys(result).length)throw Error('일정을 입력해 주세요.');return result}
+$('saveCalendar').onclick=()=>{try{const parsed=parseCalendar($('calendarText').value);state.calendar={...state.calendar,...parsed};state.draft='';datePage=0;persist();datesUI();invalidate();$('calendarModal').close()}catch(e){$('calendarError').textContent=e.message}};
 function compress(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(img.width,img.height));c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.82))};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('이미지를 읽을 수 없습니다. JPG 또는 PNG로 등록해 주세요.'))};img.src=url})}
-function normalizeOCR(text){let year=(text.match(/20\d{2}/)||['2026'])[0];let lines=[],unit=state.unit;for(let line of text.split('\n')){const u=line.match(/(?:unit|유닛)\s*(\d+)/i);if(u)unit=+u[1];const dates=[];for(const m of line.matchAll(/(?:(20\d{2})\s*[.년/\-]\s*)?(\d{1,2})\s*[.월/\-]\s*(\d{1,2})\s*일?/g)){const d=`${m[1]||year}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;if(validDate(d))dates.push(d)}if(dates.length)lines.push(`${unit}: ${dates.join(/[~～–]/.test(line)?' ~ ':', ')}`)}const merged={};for(const l of lines){const [u,...rest]=l.split(':');(merged[u]??=[]).push(rest.join(':').trim())}return Object.entries(merged).map(([u,v])=>`${u}: ${v.join(', ')}`).join('\n')}
+function normalizeOCR(text){let year=(text.match(/20\d{2}/)||[terms[state.unit]?.slice(0,4) || String(new Date().getFullYear())])[0];let lines=[],unit=state.unit;for(let line of text.split('\n')){const u=line.match(/(?:unit|유닛)\s*(\d+)/i);if(u)unit=+u[1];const dates=[];for(const m of line.matchAll(/(?:(20\d{2})\s*[.년/\-]\s*)?(\d{1,2})\s*[.월/\-]\s*(\d{1,2})\s*일?/g)){const d=`${m[1]||year}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;if(validDate(d))dates.push(d)}if(dates.length)lines.push(`${unit}: ${dates.join(/[~～–]/.test(line)?' ~ ':', ')}`)}const merged={};for(const l of lines){const [u,...rest]=l.split(':');(merged[u]??=[]).push(rest.join(':').trim())}return Object.entries(merged).map(([u,v])=>`${u}: ${v.join(', ')}`).join('\n')}
 $('upload').onchange=async()=>{const file=$('upload').files[0];if(!file)return;try{state.source=await compress(file);persist();$('sourceImage').src=state.source;$('sourceImage').hidden=false;$('ocrStatus').textContent='일정 이미지를 읽는 중입니다…';if(!window.Tesseract)throw Error('문자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 유닛별 일정을 직접 입력해 주세요.');const worker=await Tesseract.createWorker('kor+eng');let text;try{text=(await worker.recognize(state.source)).data.text}finally{await worker.terminate()}state.draft=normalizeOCR(text)||`${state.unit}: `;persist();$('calendarText').value=state.draft;$('calendarError').textContent='자동 인식 결과입니다. 연도·유닛·날짜를 원본과 대조한 뒤 확인 및 등록을 눌러 주세요.';$('calendarModal').showModal();$('ocrStatus').textContent='이미지 보관 완료 · 인식 결과를 확인하고 등록해 주세요.'}catch(e){$('ocrStatus').textContent=e.message}};
-if(state.source){$('sourceImage').src=state.source;$('sourceImage').hidden=false}roster();datesUI();
+if(state.source){$('sourceImage').src=state.source;$('sourceImage').hidden=false}roster();datesUI();persist();
