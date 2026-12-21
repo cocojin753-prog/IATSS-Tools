@@ -117,13 +117,14 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .sheet-head{display:flex;justify-content:space-between;align-items:center;height:2.35cqw;font-size:1.13cqw;color:#566249;border-bottom:.18cqw solid #566747}
 .sheet h3{font-size:2.5cqw;line-height:3.1cqw;margin:1.05cqw 0 .3cqw}
 .sheet .subtitle{font-size:1.43cqw;line-height:1.9cqw;color:#616a57;margin-bottom:1.25cqw;overflow-wrap:anywhere}
-.lesson-table{border-collapse:collapse;width:100%;font-size:var(--date-size);line-height:1.15;table-layout:fixed}
+.lesson-table{border-collapse:collapse;width:100%;font-size:var(--lesson-size);line-height:1.15;table-layout:fixed}
 .lesson-table th,.lesson-table td{border:1px solid #d4d5c6;text-align:center;vertical-align:middle}
 .lesson-table th{background:#f2f2e7;padding:0 var(--inset);height:var(--heading-height);font-size:1.68cqw;overflow-wrap:anywhere}
 .lesson-table th:first-child{width:var(--date-width);font-size:1.5cqw}
 .lesson-table td{height:var(--row);padding:0 var(--inset);white-space:nowrap}
+.lesson-table td:first-child{padding:0}
 .names{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap)}
-.namepill{display:flex;align-items:center;justify-content:center;height:var(--pill);border-radius:.44cqw;font-size:var(--name-size);line-height:1;color:#30402c}
+.namepill{display:flex;align-items:center;justify-content:center;height:var(--pill);border-radius:.44cqw;line-height:1;color:#30402c}
 .namepill>span{flex:none;padding-top:.08em}
 .sheetfoot{font-size:1.06cqw;line-height:1.7;color:#646c5a;margin-top:1.05cqw}
 @media screen and (max-width:1120px){
@@ -175,5 +176,6 @@ main,.workspace,.previewarea,#preview{display:block;padding:0;margin:0;max-width
     padding:8.9mm 11.85mm 7.4mm;margin:0;border:0;box-shadow:none;
     break-inside:avoid;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact
   }
+  .lesson-table{font-size:var(--lesson-print)}
   .sheet:last-child{break-after:auto}
 }

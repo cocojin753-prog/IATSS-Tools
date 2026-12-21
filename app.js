@@ -30,10 +30,12 @@ function sheetSubtitle(type, count) {
 }
 const saturdayNote = '토요일 합반 12:00–13:00 · 점심시간 13:00–14:00';
 // Express screen and print measurements as a share of the 300 dpi sheet's content width.
+const lessonPt = 13;
+const lessonPx = lessonPt * 300 / 72;
 const pageWidth = 3508, pageHeight = 2480, margin = 140;
 const contentWidth = pageWidth - margin * 2;
 const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / 2;
-const inset = 16, gap = 12, nameWidth = (teacherWidth - 2 * inset - 4 * gap) / 5;
+const inset = 64, gap = 16, nameWidth = (teacherWidth - 2 * inset - 4 * gap) / 5;
 const tableTop = 430, headingHeight = 106;
 const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 
@@ -41,9 +43,7 @@ function sheetMetrics(count) {
   const row = Math.min(136, 1660 / count);
   return {
     row,
-    pill: Math.min(102, row * .83),
-    font: Math.min(66, row * .66),
-    date: Math.min(46, row * .6)
+    pill: Math.min(102, row * .83)
   };
 }
 
@@ -51,14 +51,14 @@ function renderSheet(type, rows) {
   const title = type === 'am' ? '오전반' : '오후반';
   const m = sheetMetrics(rows.length);
   const styles = [
-    ['row', m.row], ['pill', m.pill], ['name-size', m.font], ['date-size', m.date],
+    ['row', m.row], ['pill', m.pill], ['lesson-size', lessonPx],
     ['gap', gap], ['inset', inset], ['date-width', dateWidth], ['heading-height', headingHeight]
   ].map(([key, value]) => `--${key}:${relative(value)}`).join(';');
   const groupCell = group => `<td><div class="names">${group.map(id => {
     const s = student(type, id);
     return `<span class="namepill" style="background:${s.color}"><span>${escapeHTML(s.name)}</span></span>`;
   }).join('')}</div></td>`;
-  return `<article class="sheet" style="${styles}">
+  return `<article class="sheet" style="--lesson-print:${lessonPt}pt;${styles}">
     <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${title}</span></div>
     <h3>Unit ${state.unit} — TURNS Schedule</h3>
     <div class="subtitle">${escapeHTML(sheetSubtitle(type, rows.length))}</div>
@@ -79,9 +79,27 @@ function fitNames() {
 new ResizeObserver(fitNames).observe($('preview'));
 document.fonts.ready.then(fitNames);
 $('generate').onclick=()=>{if(!validate())return;const dates=selectedDates();generated={am:arrange('am',dates),pm:arrange('pm',dates)};$('preview').innerHTML=renderSheet('am',generated.am)+renderSheet('pm',generated.pm);$('preview').hidden=false;$('empty').hidden=true;$('actions').hidden=false;$('preview').scrollIntoView({behavior:'smooth',block:'start'})};$('edit').onclick=()=>{$('editModal').showModal();$('editModal').addEventListener('close',()=>{$('teacher1').focus()},{once:true})};$('print').onclick=async()=>{await document.fonts.ready;window.print()};
+// Set the physical print size even when the browser exports canvas PNGs at 96 dpi.
+async function a4Png(blob) {
+  // PNG pHYs chunk at 11,811 pixels per metre (300 dpi), including length and CRC.
+  const density = new Uint8Array([0,0,0,9,112,72,89,115,0,0,46,35,0,0,46,35,1,120,165,63,118]);
+  const bytes = await blob.arrayBuffer();
+  const data = new DataView(bytes);
+  let at = 33; // After signature and IHDR
+  while (at + 12 <= bytes.byteLength) {
+    const type = data.getUint32(at + 4);
+    if (type === 0x70485973 || type === 0x49444154) { // Replace pHYs or insert before IDAT.
+      const next = type === 0x70485973 ? at + data.getUint32(at) + 12 : at;
+      return new Blob([blob.slice(0, at), density, blob.slice(next)], {type: 'image/png'});
+    }
+    at += data.getUint32(at) + 12;
+  }
+  return blob;
+}
+
 async function download(type) {
   if (!generated) return;
-  await document.fonts.load('66px Gmarket');
+  await document.fonts.load(`${lessonPx}px Gmarket`);
   await document.fonts.ready;
   const rows = generated[type], m = sheetMetrics(rows.length);
   const canvas = document.createElement('canvas');
@@ -128,7 +146,7 @@ async function download(type) {
     centered(name, dateWidth + teacherWidth * (i + .5), tableTop + headingHeight / 2, 54, teacherWidth));
   rows.forEach((row, r) => {
     const mid = bodyTop + (r + .5) * m.row;
-    centered(dateLabel(row.date), dateWidth / 2, mid, m.date, dateWidth);
+    centered(dateLabel(row.date), dateWidth / 2, mid, lessonPx, dateWidth);
     row.groups.forEach((group, t) => {
       group.forEach((id, k) => {
         const s = student(type, id);
@@ -137,7 +155,7 @@ async function download(type) {
         c.beginPath();
         c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
         c.fill();
-        centered(s.name, left + nameWidth / 2, mid, m.font, nameWidth);
+        centered(s.name, left + nameWidth / 2, mid, lessonPx, nameWidth);
       });
     });
   });
@@ -147,9 +165,9 @@ async function download(type) {
   c.textAlign = 'left';
   text('왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.', 0, end + 79, 34, '#646c5a');
   text(saturdayNote, 0, end + 137, 34, '#646c5a');
-  canvas.toBlob(blob => {
+  canvas.toBlob(async blob => {
     if (!blob) return;
-    const a = document.createElement('a'), url = URL.createObjectURL(blob);
+    const a = document.createElement('a'), url = URL.createObjectURL(await a4Png(blob));
     a.href = url;
     a.download = `IATSS_Unit${state.unit}_${type==='am'?'오전반':'오후반'}_A4.png`;
     a.click();
