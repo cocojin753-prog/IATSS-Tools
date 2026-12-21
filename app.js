@@ -30,7 +30,7 @@ function sheetSubtitle(type, count) {
 }
 const saturdayNote = '토요일 합반 12:00–13:00 · 점심시간 13:00–14:00';
 // Express screen and print measurements as a share of the 300 dpi sheet's content width.
-const lessonPt = 13;
+const lessonPt = 12;
 const lessonPx = lessonPt * 300 / 72;
 const pageWidth = 3508, pageHeight = 2480, margin = 140;
 const contentWidth = pageWidth - margin * 2;
