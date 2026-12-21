@@ -124,8 +124,42 @@ button:disabled{background:#ecebe3;color:#797b70;border-color:transparent;cursor
 .lesson-table td{height:var(--row);padding:0 var(--inset);white-space:nowrap}
 .lesson-table td:first-child{padding:0}
 .names{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap)}
-.namepill{display:flex;align-items:center;justify-content:center;height:var(--pill);border-radius:.44cqw;line-height:1;color:#30402c}
-.namepill>span{flex:none;padding-top:.08em}
+.namepill{font-size:var(--name-size);display:flex;flex-direction:column;overflow:hidden;align-items:center;justify-content:center;height:var(--pill);border-radius:.44cqw;line-height:1;color:#30402c}
+.namepill>span{flex:none;white-space:nowrap;padding-top:.08em}
+.sheet[lang=en] .namepill>span{padding:0;line-height:1.06}
+.lesson-table th:not(:first-child){white-space:nowrap;overflow:hidden}
+.lesson-table th span,.subtitle span{display:inline-block;white-space:nowrap}
+.lesson-table th span{position:relative;left:50%;translate:-50%}
+.lesson-table th:not(:first-child){text-align:left}
+.sheet .subtitle{white-space:nowrap;overflow:hidden}
+.subtitle span{transform-origin:left center}
+.preview-tools{flex-wrap:wrap;justify-content:flex-start;gap:10px 16px}
+#languages{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#f1f2ea}
+#languages button{padding:7px 12px 6px;border:0;background:transparent;color:#46543e;font-size:12px;border-radius:6px}
+#languages [aria-pressed=true]{background:#45583b;color:#fff}
+#editEnglish{margin-left:auto;border-bottom:1px solid #dcc5a9;padding:3px 0;border-radius:0}
+#englishModal{width:min(630px,94vw);padding:24px;max-height:90dvh;color:#354332}
+#englishModal h2{margin:0}
+#englishModal p{color:#626a5b;word-break:keep-all;font-size:12px}
+#englishFields{max-height:55dvh;overflow:auto;padding:0 6px 5px}
+#englishFields fieldset{border:none;margin:0;padding:6px 0 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 15px}
+#englishFields legend{padding:0;font-size:14px;font-weight:bold}
+#englishFields label{margin:0;display:flex;align-items:center;gap:8px;min-width:0}
+#englishFields label span{width:68px;overflow-wrap:anywhere;flex-shrink:0;padding:7px 3px;border-radius:5px;text-align:center;font-size:12px}
+#englishFields input{width:100%;min-width:0;padding:9px 7px;font-size:13px}
+#englishModal .modalactions{border-top:1px solid #e3ded0;padding-top:14px;margin-top:10px}
+#pngButtons{width:100%;display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:5px}
+#pngButtons b{font-size:13px;margin-right:3px}
+#actions #pngButtons button{font-size:12px;padding:9px}
+#actions #print{margin-left:auto}
+@media screen and (max-width:600px){
+  #englishFields fieldset{grid-template-columns:1fr}
+  #englishModal{padding:18px}
+  .preview-tools{gap:9px}
+  #languages button{padding-inline:9px}
+  #pngButtons{display:grid;grid-template-columns:1fr 1fr}
+  #pngButtons b{grid-column:1/-1}
+}
 .sheetfoot{font-size:1.06cqw;line-height:1.7;color:#646c5a;margin-top:1.05cqw}
 @media screen and (max-width:1120px){
   .sheet{min-width:620px}
@@ -177,5 +211,6 @@ main,.workspace,.previewarea,#preview{display:block;padding:0;margin:0;max-width
     break-inside:avoid;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact
   }
   .lesson-table{font-size:var(--lesson-print)}
+  .namepill{font-size:var(--name-print)}
   .sheet:last-child{break-after:auto}
 }

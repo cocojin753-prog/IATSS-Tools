@@ -21,66 +21,201 @@ function arrange(type,dates){const pairs={},teacher={},positions={};let previous
 let best,score=Infinity;
 for(let trial=0;trial<700;trial++){const order=shuffled(active);let s=0;order.forEach((id,k)=>{const t=k<5?0:1;const counts=teacher[id]||[0,0];s+=Math.pow(counts[t]+1-counts[1-t],2)*2+(positions[id]?.[k%5]||0)*.35});for(let start of [0,5])for(let i=start;i<start+5;i++)for(let j=i+1;j<start+5;j++){const key=[order[i],order[j]].sort((a,b)=>a-b).join('-');s+=(pairs[key]||0)*3+(previous.has(key)?10:0)}if(s<score){score=s;best=order}}
 const now=new Set();for(let start of [0,5])for(let i=start;i<start+5;i++)for(let j=i+1;j<start+5;j++){const key=[best[i],best[j]].sort((a,b)=>a-b).join('-');pairs[key]=(pairs[key]||0)+1;now.add(key)}previous=now;best.forEach((id,k)=>{(teacher[id]??=[0,0])[k<5?0:1]++;(positions[id]??=[0,0,0,0,0])[k%5]++});return {date,groups:[best.slice(0,5),best.slice(5)]}})}
-function dateLabel(date){const d=new Date(date+'T12:00:00');return `${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`}
-function student(type,i){return {name:state[type][i],color:colors[(type==='am'?0:10)+i]}}
-function sheetSubtitle(type, count) {
-  const session = type === 'am' ? '오전반' : '오후반';
-  const start = type === 'am' ? '10:00' : '수·목·금 18:45 / 토 14:00';
-  return `${state.teacher1} & ${state.teacher2} · ${session} · ${count}회 · 레슨 시작 ${start}`;
+// Keep preferred spellings keyed by the source name, even when the unit changes.
+const spellings = new Map(Object.entries({
+  강윤희:'Yoonhee Kang', 최지윤:'Choi Jiyun', 박건희:'Gunnhee Park', 김나래:'Narae kim', 이도진:'Do-jin Lee',
+  황선영:'Hwang Sun Young', 박연주:'Yeanju Park', 이숙영:'Sookyoung Lee', 이종원:'Jongwon Lee', 정예진:'Yejin Jeong',
+  고찬영:'Chanyoung Ko', 전혜영:'Hye yeong Jeon', 장지원:'Jiwon Jang', 채은희:'EunHee Chae', 류도준:'Dojun Ryu',
+  박진영:'Jinyoung Park', 이지혜:'Lee ji hye', 전민옥:'Minok Jeon', 유서진:'Seojin Yoo', 김인희:'Inni Kim',
+  군다:'Gunda', 유동:'Yoodong', 마이클:'Michael'
+}));
+const surnames = new Map(Object.entries({김:'Kim',이:'Lee',박:'Park',최:'Choi',강:'Kang',정:'Jung',신:'Shin',전:'Jeon',윤:'Yoon',임:'Lim',장:'Jang',오:'Oh',권:'Kwon',류:'Ryu',안:'Ahn',황:'Hwang',송:'Song',한:'Han'}));
+const initials = 'g kk n d tt r m b pp s ss - j jj ch k t p h'.split(' ');
+const vowels = 'a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i'.split(' ');
+const finals = '- k k k n n n t l k m l l l p l m p p t t ng t t k t p t'.split(' ');
+function transliterate(word) {
+  const result = Array.from(word, syllable => {
+    const n = syllable.charCodeAt(0) - 44032;
+    return initials[Math.floor(n/588)] + vowels[Math.floor(n/28)%21] + finals[n%28];
+  }).join('').replaceAll('-', '');
+  return result.charAt(0).toUpperCase() + result.slice(1);
 }
-const saturdayNote = '토요일 합반 12:00–13:00 · 점심시간 13:00–14:00';
-// Express screen and print measurements as a share of the 300 dpi sheet's content width.
-const lessonPt = 11;
-const titlePt = 17.2;
-const titlePx = titlePt * 300 / 72;
-const lessonPx = lessonPt * 300 / 72;
-const pageWidth = 3508, pageHeight = 2480, margin = 140;
-const contentWidth = pageWidth - margin * 2;
-const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / 2;
-const inset = 64, gap = 16, nameWidth = (teacherWidth - 2 * inset - 4 * gap) / 5;
-const tableTop = 430, headingHeight = 106;
-const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
+function englishName(source, role) {
+  const name = source.trim();
+  const preferred = state.english?.[role+':'+name];
+  if (preferred) return preferred;
+  if (spellings.has(name)) return spellings.get(name);
+  const latin = name.match(/\(([A-Za-z][^가-힣()]*)\)/);
+  if (latin) return latin[1].trim();
+  if (role==='student' && /^[가-힣]{2,4}$/.test(name)) {
+    return transliterate(name.slice(1))+' '+(surnames.get(name[0]) || transliterate(name[0]));
+  }
+  return name.replace(/[가-힣]+/g,transliterate);
+}
+function student(type, id, lang) {
+  const name = state[type][id].trim();
+  const text = lang==='en' ? englishName(name,'student') : name;
+  // Keep the given name together for family-name-first spellings.
+  const familyFirst = /^(Hwang|Lee|Choi) /i.test(text);
+  const split = familyFirst ? text.indexOf(' ') : text.lastIndexOf(' ');
+  const lines = lang==='en' && split>0 ? [text.slice(0,split),text.slice(split+1)] : [text];
+  return {lines, color:colors[(type==='am'?0:10)+id]};
+}
+$('editEnglish').onclick = () => {
+  const fields = $('englishFields');
+  fields.replaceChildren();
+  for (const [title, type, names] of [
+    ['티처','teacher',[state.teacher1,state.teacher2]],['오전반','am',state.am],['오후반','pm',state.pm]
+  ]) {
+    const set = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = title;
+    set.append(legend);
+    names.forEach((source,i) => {
+      const name = source.trim(), role = type==='teacher' ? 'teacher' : 'student';
+      const label = document.createElement('label'), tag = document.createElement('span');
+      tag.textContent = name || title+' '+(i+1);
+      if (role==='student') tag.style.background = colors[(type==='am'?0:10)+i];
+      const input = document.createElement('input');
+      input.value = input.defaultValue = englishName(name,role);
+      input.placeholder = name ? '영문 이름' : '먼저 이름을 입력하세요';
+      input.disabled = !name;
+      input.required = true;
+      input.pattern = '.*\\S.*';
+      input.dataset.key = role+':'+name;
+      input.autocomplete = 'off';
+      label.append(tag,input);
+      set.append(label);
+    });
+    fields.append(set);
+  }
+  fields.scrollTop = 0;
+  $('englishModal').showModal();
+};
+$('cancelEnglish').onclick = () => $('englishModal').close();
+$('englishForm').onsubmit = event => {
+  event.preventDefault();
+  state.english ??= {};
+  for (const input of $('englishFields').querySelectorAll('input:enabled')) {
+    if (input.value !== input.defaultValue) state.english[input.dataset.key] = input.value.trim().replace(/\s+/g,' ');
+  }
+  persist();
+  $('englishModal').close();
+  refreshSheets();
+};
 
-function sheetMetrics(count) {
-  const row = Math.min(136, 1660 / count);
+const sessions = {ko:{am:'오전반',pm:'오후반'},en:{am:'Morning',pm:'Afternoon'}};
+const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const weekdays = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
+function dateLabel(date, lang) {
+  const d = new Date(date+'T12:00:00');
+  if (lang==='en') return `${weekdays[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+  return `${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+}
+function copyFor(type, count, lang) {
+  const en = lang==='en';
+  const teachers = [state.teacher1,state.teacher2].map(name=>en ? englishName(name,'teacher') : name.trim());
+  const session = sessions[lang][type];
+  const start = type==='am' ? '10:00' : en ? 'Wed–Fri 18:45 / Sat 14:00' : '수·목·금 18:45 / 토 14:00';
+  const timing = en ? `${count} session${count===1?'':'s'} · Start: ${start}` : `${count}회 · 레슨 시작 ${start}`;
   return {
-    row,
-    pill: Math.min(102, row * .83)
+    teachers, session, date:en?'Date':'날짜',
+    subtitle:`${teachers.join(' & ')} · ${session} · ${timing}`,
+    order:en?'Read from left to right for the lesson order. Each teacher sees five students.':'왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.',
+    saturday:en?'Saturday: Joint class 12:00–13:00 · Lunch 13:00–14:00':'토요일 합반 12:00–13:00 · 점심시간 13:00–14:00'
   };
 }
 
-function renderSheet(type, rows) {
-  const title = type === 'am' ? '오전반' : '오후반';
-  const m = sheetMetrics(rows.length);
+// Measurements shared by the scalable preview, print layout and 300 dpi export.
+const titlePx = 17.2 * 300 / 72;
+const pageWidth = 3508, pageHeight = 2480, margin = 140;
+const contentWidth = pageWidth - margin * 2;
+const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / 2;
+const tableTop = 430, headingHeight = 106;
+const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
+function sheetMetrics(count, lang) {
+  const en = lang==='en', row = Math.min(136,1660/count);
+  const inset = en ? 36 : 60, gap = en ? 14 : 38;
+  const pill = Math.min(en ? 94 : 86, row * (en ? .91 : .83));
+  const nameWidth = (teacherWidth - 2*inset - 4*gap) / 5;
+  const datePt = en ? 9 : 11;
+  // Reserve room for two lines on dense sheets.
+  const namePt = en ? Math.min(9, pill / 2.23 * 72/300) : 11;
+  return {row,pill,inset,gap,nameWidth,datePt,namePt,datePx:datePt*300/72,namePx:namePt*300/72};
+}
+
+function renderSheet(type, rows, lang) {
+  const copy = copyFor(type,rows.length,lang);
+  const m = sheetMetrics(rows.length,lang);
   const styles = [
-    ['row', m.row], ['pill', m.pill], ['lesson-size', lessonPx], ['title-size', titlePx],
-    ['gap', gap], ['inset', inset], ['date-width', dateWidth], ['heading-height', headingHeight]
-  ].map(([key, value]) => `--${key}:${relative(value)}`).join(';');
-  const groupCell = group => `<td><div class="names">${group.map(id => {
-    const s = student(type, id);
-    return `<span class="namepill" style="background:${s.color}"><span>${escapeHTML(s.name)}</span></span>`;
+    ['row',m.row],['pill',m.pill],['lesson-size',m.datePx],['name-size',m.namePx],['title-size',titlePx],
+    ['gap',m.gap],['inset',m.inset],['date-width',dateWidth],['heading-height',headingHeight]
+  ].map(([key,value])=>'--'+key+':'+relative(value)).join(';');
+  const groupCell = group => `<td><div class="names">${group.map(id=>{
+    const s = student(type,id,lang);
+    return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
   }).join('')}</div></td>`;
-  return `<article class="sheet" style="--lesson-print:${lessonPt}pt;${styles}">
-    <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${title}</span></div>
+  return `<article class="sheet" lang="${lang}" style="--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;${styles}">
+    <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${copy.session}</span></div>
     <h3>Unit ${state.unit} — TURNS Schedule</h3>
-    <div class="subtitle">${escapeHTML(sheetSubtitle(type, rows.length))}</div>
-    <table class="lesson-table"><thead><tr><th>날짜</th><th>${escapeHTML(state.teacher1)}</th><th>${escapeHTML(state.teacher2)}</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td>${dateLabel(r.date)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>
-    <div class="sheetfoot">왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.<br>${saturdayNote}</div>
+    <div class="subtitle"><span>${escapeHTML(copy.subtitle)}</span></div>
+    <table class="lesson-table"><thead><tr><th>${copy.date}</th>${copy.teachers.map(name=>`<th><span>${escapeHTML(name)}</span></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r=>`<tr><td>${dateLabel(r.date,lang)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>
+    <div class="sheetfoot">${copy.order}<br>${copy.saturday}</div>
   </article>`;
 }
 
-// Only reduce longer edited names when they would cross a slot boundary.
+// Fit only lines that need it. Inline-block headings are centered from their natural width.
 function fitNames() {
-  const fits = [...document.querySelectorAll('.namepill>span')].map(label => {
-    const ratio = label.parentElement.clientWidth * .94 / label.offsetWidth;
-    return [label, Math.min(1, ratio)];
+  const labels = $('preview').querySelectorAll('.namepill>span,th>span,.subtitle>span');
+  const fits = Array.from(labels, label=>{
+    const parent = label.parentElement;
+    const room = parent.matches('.subtitle') ? 1 : parent.matches('th') ? .88 : .90;
+    return [label,Math.min(1,parent.clientWidth*room/Math.max(1,label.offsetWidth))];
   });
-  for (const [label, ratio] of fits) label.style.transform = `scaleX(${ratio})`;
+  for (const [label,ratio] of fits) label.style.transform = `scaleX(${ratio})`;
 }
 new ResizeObserver(fitNames).observe($('preview'));
 document.fonts.ready.then(fitNames);
-$('generate').onclick=()=>{if(!validate())return;const dates=selectedDates();generated={am:arrange('am',dates),pm:arrange('pm',dates)};$('preview').innerHTML=renderSheet('am',generated.am)+renderSheet('pm',generated.pm);$('preview').hidden=false;$('empty').hidden=true;$('actions').hidden=false;$('preview').scrollIntoView({behavior:'smooth',block:'start'})};$('edit').onclick=()=>{$('editModal').showModal();$('editModal').addEventListener('close',()=>{$('teacher1').focus()},{once:true})};$('print').onclick=async()=>{await document.fonts.ready;window.print()};
+let language = ['ko','en','both'].includes(state.language) ? state.language : 'both';
+function refreshSheets() {
+  const languages = language==='both' ? ['ko','en'] : [language];
+  const pages = languages.flatMap(lang=>['am','pm'].map(type=>({lang,type})));
+  for (const btn of $('languages').children) btn.setAttribute('aria-pressed',String(btn.dataset.language===language));
+  $('pageCount').textContent = `A4 · ${pages.length}장`;
+  $('print').textContent = `확인 완료 및 출력 (${pages.length}장)`;
+  if (!generated) return;
+  $('preview').innerHTML = pages.map(({type,lang})=>renderSheet(type,generated[type],lang)).join('');
+  $('preview').hidden=false;
+  $('empty').hidden=true;
+  $('actions').hidden=false;
+  $('pngButtons').innerHTML='<b>PNG 저장</b>';
+  for (const {type,lang} of pages) {
+    const btn = document.createElement('button');
+    btn.textContent = (lang==='en'?'영어 ':'한국어 ')+sessions.ko[type];
+    btn.setAttribute('aria-label',btn.textContent+' PNG 저장');
+    btn.onclick = ()=>download(type,lang);
+    $('pngButtons').append(btn);
+  }
+  fitNames();
+}
+$('languages').onclick = event => {
+  const choice = event.target.dataset.language;
+  if (!choice || choice===language) return;
+  state.language = language = choice;
+  persist();
+  refreshSheets();
+};
+refreshSheets();
+$('generate').onclick = () => {
+  if (!validate()) return;
+  const dates=selectedDates();
+  generated={am:arrange('am',dates),pm:arrange('pm',dates)};
+  refreshSheets();
+  document.querySelector('.preview-tools').scrollIntoView({behavior:'smooth',block:'start'});
+};
+$('edit').onclick=()=>{$('editModal').showModal();$('editModal').addEventListener('close',()=>{$('teacher1').focus()},{once:true})};
+$('print').onclick=async()=>{await document.fonts.ready;window.print()};
 // Set the physical print size even when the browser exports canvas PNGs at 96 dpi.
 async function a4Png(blob) {
   // PNG pHYs chunk at 11,811 pixels per metre (300 dpi), including length and CRC.
@@ -99,11 +234,17 @@ async function a4Png(blob) {
   return blob;
 }
 
-async function download(type) {
+async function download(type,lang) {
   if (!generated) return;
-  await document.fonts.load(`${lessonPx}px Gmarket`);
+  const rows = generated[type], m = sheetMetrics(rows.length,lang);
+  const copy = copyFor(type,rows.length,lang);
+  const {nameWidth,gap,inset} = m;
+  const fileName = 'IATSS_Unit'+state.unit+'_'+(lang==='ko'?sessions.ko[type]:copy.session+'_EN')+'_A4.png';
+  const names = state[type].map((_,i)=>student(type,i,lang));
+  const title = `Unit ${state.unit} — TURNS Schedule`;
+  await document.fonts.load(`${m.namePx}px Gmarket`);
   await document.fonts.ready;
-  const rows = generated[type], m = sheetMetrics(rows.length);
+
   const canvas = document.createElement('canvas');
   canvas.width = pageWidth;
   canvas.height = pageHeight;
@@ -114,11 +255,11 @@ async function download(type) {
     c.fillStyle = color;
     c.fillText(s, x, y, max);
   };
-  const centered = (s, x, y, size, width) => {
+  const centered = (s, x, y, size, width, room = .94) => {
     c.font = `${size}px Gmarket, sans-serif`;
     const bounds = c.measureText(s);
     const offset = (bounds.actualBoundingBoxAscent - bounds.actualBoundingBoxDescent) / 2;
-    text(s, x, y + offset, size, ink, width * .94);
+    text(s, x, y + offset, size, ink, width * room);
   };
   const line = (x1, y1, x2, y2) => {
     c.strokeStyle = '#d4d5c6';
@@ -133,31 +274,34 @@ async function download(type) {
   c.translate(margin, 0);
   text('IATSS TRAINEE COURSE', 0, 142, 36, olive);
   c.textAlign = 'right';
-  text('PERSONAL LESSON · ' + (type === 'am' ? '오전반' : '오후반'), contentWidth, 142, 36, olive);
+  text('PERSONAL LESSON · ' + copy.session, contentWidth, 142, 36, olive);
   c.textAlign = 'left';
   c.fillStyle = olive;
   c.fillRect(0, 178, contentWidth, 6);
-  text(`Unit ${state.unit} — TURNS Schedule`, 0, 290, titlePx);
-  text(sheetSubtitle(type, rows.length), 0, 370, 46, '#616a57');
+  text(title, 0, 290, titlePx);
+  text(copy.subtitle, 0, 370, 46, '#616a57');
   const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
   c.fillStyle = '#f2f2e7';
   c.fillRect(0, tableTop, contentWidth, headingHeight);
   c.textAlign = 'center';
-  centered('날짜', dateWidth / 2, tableTop + headingHeight / 2, 48, dateWidth);
-  [state.teacher1, state.teacher2].forEach((name, i) =>
-    centered(name, dateWidth + teacherWidth * (i + .5), tableTop + headingHeight / 2, 54, teacherWidth));
+  centered(copy.date, dateWidth / 2, tableTop + headingHeight / 2, 48, dateWidth);
+  copy.teachers.forEach((name, i) =>
+    centered(name, dateWidth + teacherWidth * (i + .5), tableTop + headingHeight / 2, 54, teacherWidth, .88));
   rows.forEach((row, r) => {
     const mid = bodyTop + (r + .5) * m.row;
-    centered(dateLabel(row.date), dateWidth / 2, mid, lessonPx, dateWidth);
+    centered(dateLabel(row.date,lang), dateWidth / 2, mid, m.datePx, dateWidth);
     row.groups.forEach((group, t) => {
       group.forEach((id, k) => {
-        const s = student(type, id);
+        const s = names[id];
         const left = dateWidth + teacherWidth * t + inset + k * (nameWidth + gap);
         c.fillStyle = s.color;
         c.beginPath();
         c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
         c.fill();
-        centered(s.name, left + nameWidth / 2, mid, lessonPx, nameWidth);
+        s.lines.forEach((line,index)=>{
+          const y = mid + (index-(s.lines.length-1)/2)*m.namePx*1.06;
+          centered(line,left+nameWidth/2,y,m.namePx,nameWidth,.90);
+        });
       });
     });
   });
@@ -165,18 +309,17 @@ async function download(type) {
   for (let r = 0; r <= rows.length; r++) line(0, bodyTop + r * m.row, contentWidth, bodyTop + r * m.row);
   for (const x of [0, dateWidth, dateWidth + teacherWidth, contentWidth]) line(x, tableTop, x, end);
   c.textAlign = 'left';
-  text('왼쪽부터 개인레슨 순서입니다. 각 티처당 5명씩 진행합니다.', 0, end + 79, 34, '#646c5a');
-  text(saturdayNote, 0, end + 137, 34, '#646c5a');
+  text(copy.order, 0, end + 79, 34, '#646c5a');
+  text(copy.saturday, 0, end + 137, 34, '#646c5a');
   canvas.toBlob(async blob => {
     if (!blob) return;
     const a = document.createElement('a'), url = URL.createObjectURL(await a4Png(blob));
     a.href = url;
-    a.download = `IATSS_Unit${state.unit}_${type==='am'?'오전반':'오후반'}_A4.png`;
+    a.download = fileName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
-$('downloadAM').onclick=()=>download('am');$('downloadPM').onclick=()=>download('pm');
 function calendarString(){return Object.entries(state.calendar).map(([unit,dates])=>`${unit}: ${dates.join(', ')}`).join('\n')}
 $('review').onclick=()=>{$('calendarText').value=state.draft||calendarString();$('calendarError').textContent='';$('calendarModal').showModal()};
 function parseCalendar(text){const result={};for(const line of text.split('\n').filter(l=>l.trim())){const match=line.match(/^\s*(?:unit\s*)?(\d+)\s*[:：]\s*(.+)$/i);if(!match)throw Error('각 줄을 “유닛 번호: YYYY-MM-DD, YYYY-MM-DD” 형식으로 입력해 주세요.');const unit=+match[1];if(unit<1||unit>30)throw Error('유닛 번호는 1~30 사이로 입력해 주세요.');const found=match[2].match(/\d{4}-\d{2}-\d{2}/g)||[];let dates=found;if(/[~～–]/.test(match[2])&&found.length===2){if(!found.every(validDate)||found[0]>found[1])throw Error('날짜 범위를 확인해 주세요.');dates=[];const d=new Date(found[0]+'T12:00:00');for(let n=0;n<366&&d<=new Date(found[1]+'T12:00:00');n++,d.setDate(d.getDate()+1)){if([3,4,5,6].includes(d.getDay()))dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}}if(!dates.length||dates.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))throw Error(`Unit ${unit}: 수·목·금·토의 유효한 날짜를 입력해 주세요.`);if(dates.length>24)throw Error('A4 한 장에 출력할 수 있도록 유닛당 수업일은 24개 이하로 등록해 주세요.');result[unit]=[...new Set(dates)].sort()}if(!Object.keys(result).length)throw Error('일정을 입력해 주세요.');return result}
