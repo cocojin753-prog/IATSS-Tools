@@ -135,13 +135,17 @@ const tableTop = 430, headingHeight = 106;
 const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 function sheetMetrics(count, lang) {
   const en = lang==='en', row = Math.min(136,1660/count);
-  const inset = en ? 36 : 60, gap = en ? 14 : 38;
-  const pill = Math.min(en ? 94 : 86, row * (en ? .91 : .83));
+  // At the reference preview width, 10 and 5 export pixels are about 2 and 1 CSS pixels.
+  // Increase gaps by twice the outer inset change to keep the centers fixed.
+  const inset = en ? 36 : 70, gap = en ? 14 : 58;
+  const pill = en ? Math.min(94, row * .94) : Math.max(50, Math.min(86, row * .83) - 10);
   const nameWidth = (teacherWidth - 2*inset - 4*gap) / 5;
   const datePt = en ? 9 : 11;
-  // Reserve room for two lines on dense sheets.
-  const namePt = en ? Math.min(9, pill / 2.23 * 72/300) : 11;
-  return {row,pill,inset,gap,nameWidth,datePt,namePt,datePx:datePt*300/72,namePx:namePt*300/72};
+  const namePt = en ? 8 : 11;
+  // Tighten line spacing on dense English sheets without reducing the type size.
+  const namePx = namePt*300/72;
+  const nameLeading = Math.min(1.06, pill / (2.04 * namePx));
+  return {row,pill,inset,gap,nameWidth,datePt,namePt,datePx:datePt*300/72,namePx,nameLeading};
 }
 
 function renderSheet(type, rows, lang) {
@@ -155,7 +159,7 @@ function renderSheet(type, rows, lang) {
     const s = student(type,id,lang);
     return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
   }).join('')}</div></td>`;
-  return `<article class="sheet" lang="${lang}" style="--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;${styles}">
+  return `<article class="sheet" lang="${lang}" style="--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
     <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON · ${copy.session}</span></div>
     <h3>Unit ${state.unit} — TURNS Schedule</h3>
     <div class="subtitle"><span>${escapeHTML(copy.subtitle)}</span></div>
@@ -249,7 +253,7 @@ async function download(type,lang) {
   canvas.width = pageWidth;
   canvas.height = pageHeight;
   const c = canvas.getContext('2d');
-  const ink = '#30402c', olive = '#566747';
+  const ink = '#000';
   const text = (s, x, y, size, color = ink, max = contentWidth) => {
     c.font = `${size}px Gmarket, sans-serif`;
     c.fillStyle = color;
@@ -262,7 +266,7 @@ async function download(type,lang) {
     text(s, x, y + offset, size, ink, width * room);
   };
   const line = (x1, y1, x2, y2) => {
-    c.strokeStyle = '#d4d5c6';
+    c.strokeStyle = '#ccc';
     c.lineWidth = 3;
     c.beginPath();
     c.moveTo(x1, y1);
@@ -272,16 +276,16 @@ async function download(type,lang) {
   c.fillStyle = '#fff';
   c.fillRect(0, 0, pageWidth, pageHeight);
   c.translate(margin, 0);
-  text('IATSS TRAINEE COURSE', 0, 142, 36, olive);
+  text('IATSS TRAINEE COURSE', 0, 142, 36);
   c.textAlign = 'right';
-  text('PERSONAL LESSON · ' + copy.session, contentWidth, 142, 36, olive);
+  text('PERSONAL LESSON · ' + copy.session, contentWidth, 142, 36);
   c.textAlign = 'left';
-  c.fillStyle = olive;
+  c.fillStyle = '#555';
   c.fillRect(0, 178, contentWidth, 6);
   text(title, 0, 290, titlePx);
-  text(copy.subtitle, 0, 370, 46, '#616a57');
+  text(copy.subtitle, 0, 370, 46, '#444');
   const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
-  c.fillStyle = '#f2f2e7';
+  c.fillStyle = '#f2f2f2';
   c.fillRect(0, tableTop, contentWidth, headingHeight);
   c.textAlign = 'center';
   centered(copy.date, dateWidth / 2, tableTop + headingHeight / 2, 48, dateWidth);
@@ -299,7 +303,7 @@ async function download(type,lang) {
         c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
         c.fill();
         s.lines.forEach((line,index)=>{
-          const y = mid + (index-(s.lines.length-1)/2)*m.namePx*1.06;
+          const y = mid + (index-(s.lines.length-1)/2)*m.namePx*m.nameLeading;
           centered(line,left+nameWidth/2,y,m.namePx,nameWidth,.90);
         });
       });
@@ -309,8 +313,8 @@ async function download(type,lang) {
   for (let r = 0; r <= rows.length; r++) line(0, bodyTop + r * m.row, contentWidth, bodyTop + r * m.row);
   for (const x of [0, dateWidth, dateWidth + teacherWidth, contentWidth]) line(x, tableTop, x, end);
   c.textAlign = 'left';
-  text(copy.order, 0, end + 79, 34, '#646c5a');
-  text(copy.saturday, 0, end + 137, 34, '#646c5a');
+  text(copy.order, 0, end + 79, 34, '#555');
+  text(copy.saturday, 0, end + 137, 34, '#555');
   canvas.toBlob(async blob => {
     if (!blob) return;
     const a = document.createElement('a'), url = URL.createObjectURL(await a4Png(blob));
