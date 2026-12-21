@@ -210,7 +210,12 @@ function savePageLengths(lengths) {
   state.pageLengths ??= {};
   state.pageLengths[state.unit]=lengths.filter(n=>n>0);
 }
+function clearResetNotice() {
+  $('dateResetNotice').hidden=true;
+  $('undoResetDates').onclick=null;
+}
 function datesChanged(firstPage) {
+  clearResetNotice();
   for (const page of pageResults.keys()) if (page>=firstPage) pageResults.delete(page);
   invalidate(false);
   persist();
@@ -243,6 +248,7 @@ function renderPager() {
   button('›',datePage+1,'다음 수업일 페이지');
 }
 function datesUI() {
+  clearResetNotice();
   const list = unitDates();
   datePage = Math.min(datePage,pageCount()-1);
   const start = pageStarts()[datePage], dates = selectedDates();
@@ -296,12 +302,39 @@ function datesUI() {
   });
   validate();
 }
-function insertDate(newPage) {
-  const lengths=pageLengths();
-  if (newPage) {
-    datePage=lengths.length;
-    lengths.push(0);
+function replaceUnitDates(dates, lengths, page) {
+  state.calendar[state.unit]=dates;
+  if (lengths) savePageLengths(lengths);
+  else if (state.pageLengths) delete state.pageLengths[state.unit];
+  datePage=page;
+  invalidate();
+  datesUI();
+  persist();
+}
+$('resetDates').onclick=()=>{
+  const unit=state.unit, defaults=courseCalendar[unit] || [];
+  const previous=unitDates().slice(), layout=pageLengths(), page=datePage;
+  const custom=state.pageLengths?.[unit]?.length;
+  if (!custom && defaults.length===previous.length && defaults.every((date,i)=>date===previous[i])) {
+    if (datePage) showDatePage(0);
+    return;
   }
+  replaceUnitDates([...defaults],null,0);
+  $('dateResetNotice').hidden=false;
+  $('undoResetDates').onclick=()=>{
+    if (state.unit===unit) replaceUnitDates(previous,custom ? layout : null,page);
+  };
+};
+// Look ahead from the selected page. Only append a page if none has space.
+function dateDestination() {
+  const lengths=pageLengths();
+  const available=lengths.findIndex((count,i)=>i>=datePage && count<pageSize);
+  return available<0 ? lengths.length : available;
+}
+function insertDate() {
+  const lengths=pageLengths();
+  datePage=dateDestination();
+  if (datePage===lengths.length) lengths.push(0);
   const end=lengths.slice(0,datePage+1).reduce((sum,n)=>sum+n,0);
   unitDates().splice(end,0,'');
   lengths[datePage]++;
@@ -311,15 +344,55 @@ function insertDate(newPage) {
   $('dates').lastElementChild.querySelector('input').focus();
 }
 $('addDate').onclick=()=>{
-  if (selectedDates().length>=pageSize) $('dateOverflow').showModal();
-  else insertDate(false);
+  const target=dateDestination();
+  if (target===datePage) return insertDate();
+  $('dateOverflowMessage').textContent=target===pageCount()
+    ? '최대 12일이 초과되어 새 페이지로 추가됩니다.'
+    : target===datePage+1
+      ? '12일이 초과되어 다음 페이지에 날짜가 추가됩니다.'
+      : `12일이 초과되어 ${target+1}페이지에 날짜가 추가됩니다.`;
+  $('dateOverflow').showModal();
 };
 $('cancelDate').onclick=()=>$('dateOverflow').close();
 $('confirmDate').onclick=()=>{
   $('dateOverflow').close();
-  insertDate(true);
+  insertDate();
 };
-function validate(){const ds=selectedDates();describeRotation(ds.length);const allNames=[...state.am,...state.pm];let msg='';if(!ds.length)msg='수업일을 등록해 주세요.';else if(ds.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))msg='수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.';else if(ds.some(d=>unitDates().indexOf(d)!==unitDates().lastIndexOf(d)))msg='중복된 수업일을 정리해 주세요.';else if(allNames.some(n=>!n.trim()))msg='학생 이름을 모두 입력해 주세요.';else if(new Set(allNames.map(n=>n.trim())).size!==20)msg='서로 다른 학생 이름 20개를 입력해 주세요.';else if(!state.teacher1.trim()||!state.teacher2.trim())msg='두 분의 티처 이름을 입력해 주세요.';else if(state.teacher1.trim()===state.teacher2.trim())msg='서로 다른 두 분의 티처 이름을 입력해 주세요.';$('generate').disabled=!!msg;$('validation').textContent=msg;return !msg}
+function inputIssue(ds) {
+  const dateInput=i=>$('dates').children[i]?.querySelector('input');
+  if (!ds.length) return ['수업일을 등록해 주세요.', $('addDate')];
+  const missing=ds.findIndex(d=>!d);
+  if (missing>=0) return ['날짜 추가를 누르고 날짜를 기입하지 않았습니다.', dateInput(missing)];
+  const invalid=ds.findIndex(d=>!validDate(d)||![3,4,5,6].includes(day(d)));
+  if (invalid>=0) return ['수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.',dateInput(invalid)];
+  const list=unitDates();
+  const duplicate=ds.findLastIndex(d=>list.indexOf(d)!==list.lastIndexOf(d));
+  if (duplicate>=0) return ['중복된 수업일을 정리해 주세요.',dateInput(duplicate)];
+  const names=[...state.am,...state.pm].map(n=>n.trim());
+  if (names.some(n=>!n)) return ['학생 이름을 모두 입력해 주세요.'];
+  if (new Set(names).size!==20) return ['서로 다른 학생 이름 20개를 입력해 주세요.'];
+  const first=state.teacher1.trim(), second=state.teacher2.trim();
+  if (!first||!second) return ['두 분의 티처 이름을 입력해 주세요.',$(first?'teacher2':'teacher1')];
+  if (first===second) return ['서로 다른 두 분의 티처 이름을 입력해 주세요.',$('teacher2')];
+  return [];
+}
+function validate(showNotice=false) {
+  const ds=selectedDates();
+  describeRotation(ds.length);
+  const [message,field]=inputIssue(ds);
+  // The dimmed button is still a keyboard-accessible way to get help.
+  $('generate').toggleAttribute('data-incomplete',!!message);
+  $('generate').setAttribute('aria-haspopup',message?'dialog':'false');
+  $('validation').textContent=message||'';
+  if (message && showNotice===true) {
+    $('validationMessage').textContent=message;
+    const dialog=$('validationDialog');
+    dialog.addEventListener('close',()=>field?.focus(),{once:true});
+    dialog.showModal();
+  }
+  return !message;
+}
+$('confirmValidation').onclick=()=>$('validationDialog').close();
 for(let i=1;i<=30;i++)$('unit').add(new Option(`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datePage=0;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}
 // Each pair of lesson dates gives every student exactly one turn with each teacher.
 function shuffled(values) {
@@ -632,7 +705,7 @@ function arrangePage(type, dates, mode) {
   }
 }
 $('generate').onclick = () => {
-  if (!validate()) return;
+  if (!validate(true)) return;
   const dates=selectedDates();
   const mode=rotation.value;
   const next={am:arrangePage('am',dates,mode),pm:arrangePage('pm',dates,mode)};

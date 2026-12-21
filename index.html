@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=21"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=20" defer></script>
+<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=22"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=22" defer></script>
 <header class="site-header">
   <div class="brand-bar">
     <div class="site-inner"><a class="brand" href="#">IATSS TOOLS</a></div>
@@ -63,7 +63,18 @@
   <input id="upload" type="file" accept="image/*" aria-labelledby="uploadTitle" aria-describedby="uploadHelp">
   <img id="sourceImage" hidden alt="등록한 유닛 일정 이미지">
   <span id="ocrStatus" role="status"></span>
-</div><div class="section-top"><h3 class="field-title">유닛 수업일</h3><button id="addDate" class="textbutton" type="button" aria-haspopup="dialog">날짜 추가</button></div>
+</div>
+<div class="section-top">
+  <h3 class="field-title">유닛 수업일</h3>
+  <div class="date-actions">
+    <button id="resetDates" class="textbutton" type="button" title="선택한 유닛의 수업일을 기본 일정으로 복원">초기화</button>
+    <button id="addDate" class="textbutton" type="button" aria-haspopup="dialog">날짜 추가</button>
+  </div>
+</div>
+<div id="dateResetNotice" role="status" hidden>
+  <span>수업일을 초기화했습니다.</span>
+  <button id="undoResetDates" class="textbutton" type="button">되돌리기</button>
+</div>
 <p id="dateHelp" class="note">화살표나 페이지 번호로 수업일을 확인하세요.<br>현재 페이지의 수업일에만 학생을 배정하고<br>한 번에 최대 12일씩 출력할 수 있어요.</p>
 <p id="dateNote" aria-live="polite"></p>
 <div id="dates" role="group" aria-label="선택한 페이지의 수업일" aria-describedby="dateHelp"></div>
@@ -83,7 +94,7 @@
   </select>
 </label>
 <p class="note" id="rotationNote"></p>
-<button class="primary" id="generate" disabled>레슨표 생성</button><p id="validation" class="note" role="status"></p><span class="savehint">입력한 정보는 현재 브라우저에 자동 저장됩니다.</span></section><section class="previewarea">
+<button class="primary" id="generate" type="button" data-incomplete aria-describedby="validation">레슨표 생성</button><p id="validation" class="note" role="status"></p><span class="savehint">입력한 정보는 현재 브라우저에 자동 저장됩니다.</span></section><section class="previewarea">
   <div class="section-top preview-tools">
     <h2>출력 미리보기</h2>
     <div id="languages" class="language-picker" role="group" aria-label="미리보기 및 출력 언어">
@@ -109,7 +120,14 @@
     </div>
   </form>
 </dialog>
-<dialog id="dateOverflow" aria-labelledby="dateOverflowTitle" aria-describedby="dateOverflowMessage">
+<dialog id="validationDialog" class="form-notice" aria-labelledby="validationTitle" aria-describedby="validationMessage">
+  <h2 id="validationTitle">입력 내용 확인</h2>
+  <p id="validationMessage"></p>
+  <div class="modalactions">
+    <button type="button" class="primary" id="confirmValidation" autofocus>확인</button>
+  </div>
+</dialog>
+<dialog id="dateOverflow" class="form-notice" aria-labelledby="dateOverflowTitle" aria-describedby="dateOverflowMessage">
   <h2 id="dateOverflowTitle">날짜 추가</h2>
   <p id="dateOverflowMessage">최대 12일이 초과되어 새 페이지로 추가됩니다.</p>
   <div class="modalactions">
