@@ -1,5 +1,17 @@
+const cpd=document.documentElement.classList.contains('cpd');
+const storageKey=cpd?'iatss-cpd-v1':'iatss-planner-v1';
+const allowedDays=cpd?[0]:[3,4,5,6];
+const dayText=cpd?'일요일':'수·목·금·토';
+const cpdDates=[
+ '0118 0125 0201 0208 0301','0419 0426 0503 0510 0517','0607 0614 0621 0628 0705',
+ '0816 0823 0830 0906 0913','1011 1018 1025 1101 1108',
+ '0110 0117 0124 0131 0214','0509 0516 0523 0530 0606','0627 0704 0711 0718 0725',
+ '0815 0822 0829 0905 0926','1010 1017 1024 1031 1107'
+];
+const cpdYear=u=>2026+Math.floor((u-1)/5);
+const slots=['10:00–10:20','10:20–10:40','15:20–15:40','15:40–16:00'];
 const $=id=>document.getElementById(id);
-const colors=[
+const colors=cpd?['#f8d4df','#dee7cb','#ebdaf9','#fcdec8','#faecaf','#d4eee6','#d4ecf6','#d4e1fa']:[
   '#f5d9df','#e3eacb','#d7e6fa','#f7dfc7','#e7daf7','#cceae2','#fae9b4','#d4ebef','#f1dce9','#dce4cb',
   '#daf1ff','#ffe2d6','#e8deff','#dcf6e0','#fff0d7','#d5f5f0','#f4dfff','#e1e6ff','#ffe1ed','#eff6ce'
 ];
@@ -39,11 +51,14 @@ function expandTerm(term) {
   }
   return dates;
 }
-const courseCalendar = Object.fromEntries(Object.entries(terms).map(([n,term])=>[n,expandTerm(term)]));
+const courseCalendar = cpd ? Object.fromEntries(cpdDates.map((line,i)=>[i+1,
+  line.split(' ').map(d=>cpdYear(i+1)+'-'+d.slice(0,2)+'-'+d.slice(2))])) : Object.fromEntries(Object.entries(terms).map(([n,term])=>[n,expandTerm(term)]));
 const initial={am:['강윤희','최지윤','박건희','김나래','이도진','황선영','박연주','이숙영','이종원','정예진'],pm:['고찬영','전혜영','장지원','채은희','류도준','박진영','이지혜','전민옥','유서진','김인희'],unit:11,teacher1:'',teacher2:'',calendar:courseCalendar,calendarVersion,source:'',draft:''};
+if(cpd) Object.assign(initial,{am:['인희','용대','정화','유선','미영','서진','서빈','주영'],pm:[],unit:6,teacher1:'군다',
+ studentSpellings:Object.fromEntries(['Inni','Yongdae','Jeonghwa','Yuseon','Miyoung','Seojin','Seobin','Jooyoung'].map((n,i)=>['am'+i,n]))});
 function loadState() {
   let saved;
-  try { saved = JSON.parse(localStorage.getItem('iatss-planner-v1')); } catch {}
+  try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
   const next = {...structuredClone(initial), ...saved};
   if (saved && saved.calendarVersion !== calendarVersion) {
     // Replace the old partial calendar once. Keep local names, image and extra units.
@@ -60,7 +75,7 @@ let datePage = 0;
 const pageResults = new Map();
 const startingOrders = new Map();
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function persist(){try{localStorage.setItem('iatss-planner-v1',JSON.stringify(state));return true}catch{$('validation').textContent='브라우저 저장 공간이 부족합니다. 이미지를 더 작은 크기로 등록해 주세요.';return false}}
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state));return true}catch{$('validation').textContent='브라우저 저장 공간이 부족합니다. 이미지를 더 작은 크기로 등록해 주세요.';return false}}
 function invalidate(clearPages=true){
   if (clearPages) { pageResults.clear(); startingOrders.clear(); }
   generated=null;
@@ -93,7 +108,7 @@ function commitStudent(container, type, index) {
   const duplicated = !english && next!==old && [...state.am,...state.pm].some(n=>n.trim()===next);
   $('nameStatus').textContent = '';
   if (!next || duplicated) {
-    $('nameStatus').textContent = duplicated ? '이미 등록된 학생입니다. 다른 이름을 입력해 주세요.' : '이름을 비울 수 없어 이전 이름을 유지했습니다.';
+    $('nameStatus').textContent = duplicated ? '이미 등록된 이름입니다. 다른 이름을 입력해 주세요.' : '이름을 비울 수 없어 이전 이름을 유지했습니다.';
     input.value = previous;
     return;
   }
@@ -110,12 +125,14 @@ function commitStudent(container, type, index) {
       state.studentSpellings[type+index] ??= custom;
     }
     state[type][index] = next;
+    if(cpd) delete state.studentSpellings?.[type+index];
   }
   setRosterLabel(container,type,index);
   fitRoster();
   validate();
   persist();
   if (generated) {
+    if(cpd) return showResult(generated);
     const stats = {am:auditClass(generated.am,rotation.value),pm:auditClass(generated.pm,rotation.value)};
     renderAudit(stats,generated.am.length);
     refreshSheets();
@@ -128,7 +145,7 @@ function roster() {
   for (const btn of $('rosterLanguages').children) {
     btn.setAttribute('aria-pressed', String(btn.dataset.language===rosterLang));
   }
-  for (const [type,label] of [['am','오전반'],['pm','오후반']]) {
+  for (const [type,label] of cpd?[['am','교사']]:[['am','오전반'],['pm','오후반']]) {
     const row=document.createElement('div'), title=document.createElement('b'), chips=document.createElement('div');
     row.className='roster-line';
     title.textContent=label;
@@ -144,7 +161,7 @@ function roster() {
       input.autocomplete='off';
       input.spellcheck=false;
       input.enterKeyHint='done';
-      input.setAttribute('aria-label',`${label} ${i+1}번 학생 ${rosterLang==='ko'?'한글':'영문'} 이름`);
+      input.setAttribute('aria-label',`${label} ${i+1}번 ${rosterLang==='ko'?'한글':'영문'} 이름`);
       input.onfocus=()=>{
         $('nameStatus').textContent='';
         const rect=container.getBoundingClientRect();
@@ -363,12 +380,16 @@ function inputIssue(ds) {
   if (!ds.length) return ['수업일을 등록해 주세요.', $('addDate')];
   const missing=ds.findIndex(d=>!d);
   if (missing>=0) return ['날짜 추가를 누르고 날짜를 기입하지 않았습니다.', dateInput(missing)];
-  const invalid=ds.findIndex(d=>!validDate(d)||![3,4,5,6].includes(day(d)));
-  if (invalid>=0) return ['수업일은 유효한 수·목·금·토 날짜로 입력해 주세요.',dateInput(invalid)];
+  const invalid=ds.findIndex(d=>!validDate(d)||!allowedDays.includes(day(d)));
+  if (invalid>=0) return ['수업일은 유효한 '+dayText+' 날짜로 입력해 주세요.',dateInput(invalid)];
   const list=unitDates();
   const duplicate=ds.findLastIndex(d=>list.indexOf(d)!==list.lastIndexOf(d));
   if (duplicate>=0) return ['중복된 수업일을 정리해 주세요.',dateInput(duplicate)];
   const names=[...state.am,...state.pm].map(n=>n.trim());
+  if(cpd) {
+    if(names.includes('')||new Set(names).size!==8) return ['서로 다른 교사 이름 8개를 입력해 주세요.'];
+    return state.teacher1.trim()?[]:['티처 이름을 입력해 주세요.',$('teacher1')];
+  }
   if (names.some(n=>!n)) return ['학생 이름을 모두 입력해 주세요.'];
   if (new Set(names).size!==20) return ['서로 다른 학생 이름 20개를 입력해 주세요.'];
   const first=state.teacher1.trim(), second=state.teacher2.trim();
@@ -393,7 +414,7 @@ function validate(showNotice=false) {
   return !message;
 }
 $('confirmValidation').onclick=()=>$('validationDialog').close();
-for(let i=1;i<=30;i++)$('unit').add(new Option(`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datePage=0;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}
+for(let i=1;i<=(cpd?20:30);i++)$('unit').add(new Option(cpd?`${cpdYear(i)} · Unit ${(i-1)%5+1}`:`Unit ${i}`,i));$('unit').value=state.unit;$('unit').onchange=()=>{state.unit=+$('unit').value;datePage=0;datesUI();persist();invalidate()};for(const id of ['teacher1','teacher2']){$(id).value=state[id];$(id).oninput=()=>{state[id]=$(id).value;persist();invalidate()}}
 // Each pair of lesson dates gives every student exactly one turn with each teacher.
 function shuffled(values) {
   const a = [...values];
@@ -469,6 +490,8 @@ function englishName(source, role) {
   const name = source.trim();
   const preferred = state.english?.[role+':'+name];
   if (preferred) return preferred;
+  if(cpd && name==='군다') return 'Gunda';
+  if(cpd && role==='student') return name.replace(/[가-힣]+/g,transliterate);
   if (spellings.has(name)) return spellings.get(name);
   const latin = name.match(/\(([A-Za-z][^가-힣()]*)\)/);
   if (latin) return latin[1].trim();
@@ -492,7 +515,7 @@ function student(type, id, lang) {
 $('editEnglish').onclick = () => {
   const fields = $('englishFields');
   fields.replaceChildren();
-  [state.teacher1,state.teacher2].forEach((source,i)=>{
+  (cpd?[state.teacher1]:[state.teacher1,state.teacher2]).forEach((source,i)=>{
     const name=source.trim();
     const label=document.createElement('label'), tag=document.createElement('span');
     tag.textContent=name || '티처 '+(i+1);
@@ -531,6 +554,13 @@ function dateLabel(date, lang) {
 }
 function copyFor(type, lang) {
   const en = lang==='en';
+  if(cpd) return {
+    teachers:slots, session:'CPD',date:en?'Date':'날짜',
+    title:`CPD · ${cpdYear(state.unit)} Unit ${(state.unit-1)%5+1} TURNS`,
+    subtitle:en?englishName(state.teacher1,'teacher')+' · Sunday private lessons':state.teacher1.trim()+' · 일요일 개인레슨',
+    order:en?'Group class 10:40–13:00 / 14:00–15:20 · Lunch 13:00–14:00':'공통 수업 10:40–13:00 / 14:00–15:20 · 점심 13:00–14:00',
+    saturday:en?'Without a private lesson, attend from 10:40 to 15:20.':'개인레슨이 없는 날은 10:40–15:20에 참여합니다.'
+  };
   const teachers = [state.teacher1,state.teacher2].map(name=>en ? englishName(name,'teacher') : name.trim());
   const session = sessions[lang][type];
   const start = type==='am' ? '10:00' : en ? 'Wed–Fri 18:45 / Sat 14:00' : '수·목·금 18:45 / 토 14:00';
@@ -549,11 +579,11 @@ const captionInk = '#737373';
 const titlePx = 17.2 * 300 / 72;
 const pageWidth = 3508, pageHeight = 2480, margin = 140;
 const contentWidth = pageWidth - margin * 2;
-const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / 2;
+const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / (cpd?4:2);
 const tableTop = 430, headingHeight = 106;
 const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 function sheetMetrics(count, lang) {
-  const en = lang==='en', row = Math.min(136,1660/count);
+  const en = lang==='en', row = Math.min(cpd?285:136,1660/count);
   // At the reference preview width, 10 and 5 export pixels are about 2 and 1 CSS pixels.
   // Center the narrower Korean group while keeping each label's width.
   // English labels shrink symmetrically around their previous centers.
@@ -561,7 +591,7 @@ function sheetMetrics(count, lang) {
   // Keep enough height for both lines on dense English sheets.
   const pill = en ? Math.max(65, Math.min(94, row * .94) - 10)
                   : Math.max(50, Math.min(86, row * .83) - 10);
-  const nameWidth = (teacherWidth - 2*inset - 4*gap) / 5;
+  const nameWidth = cpd?teacherWidth-2*inset:(teacherWidth - 2*inset - 4*gap) / 5;
   const datePt = en ? 9 : 11;
   const namePt = en ? 8 : 11;
   // Tighten line spacing on dense English sheets without reducing the type size.
@@ -582,7 +612,7 @@ function renderSheet(type, rows, lang) {
     return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
   }).join('')}</div></td>`;
   return `<article class="sheet" lang="${lang}" style="--caption-ink:${captionInk};--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
-    <div class="sheet-head"><b>IATSS TRAINEE COURSE</b><span>PERSONAL LESSON</span></div>
+    <div class="sheet-head"><b>${cpd?'IATSS CPD COURSE':'IATSS TRAINEE COURSE'}</b><span>PERSONAL LESSON</span></div>
     <h3>${escapeHTML(copy.title)}</h3>
     <div class="subtitle"><span>${escapeHTML(copy.subtitle)}</span></div>
     <table class="lesson-table"><thead><tr><th>${copy.date}</th>${copy.teachers.map(name=>`<th><span>${escapeHTML(name)}</span></th>`).join('')}</tr></thead>
@@ -606,7 +636,7 @@ document.fonts.ready.then(fitNames);
 let language = ['ko','en','both'].includes(state.language) ? state.language : 'both';
 function refreshSheets() {
   const languages = language==='both' ? ['ko','en'] : [language];
-  const pages = languages.flatMap(lang=>['am','pm'].map(type=>({lang,type})));
+  const pages = languages.flatMap(lang=>(cpd?['am']:['am','pm']).map(type=>({lang,type})));
   for (const btn of $('languages').children) btn.setAttribute('aria-pressed',String(btn.dataset.language===language));
   $('pageCount').textContent = `A4 · ${pages.length}장`;
   $('print').textContent = `확인 완료 및 출력 (${pages.length}장)`;
@@ -618,7 +648,7 @@ function refreshSheets() {
   $('pngButtons').innerHTML='<b>PNG 저장</b>';
   for (const {type,lang} of pages) {
     const btn = document.createElement('button');
-    btn.textContent = (lang==='en'?'영어 ':'한국어 ')+sessions.ko[type];
+    btn.textContent = (lang==='en'?'영어 ':'한국어 ')+(cpd?'CPD':sessions.ko[type]);
     btn.setAttribute('aria-label',btn.textContent+' PNG 저장');
     btn.onclick = ()=>download(type,lang);
     $('pngButtons').append(btn);
@@ -640,6 +670,10 @@ rotation.onchange = () => {
   invalidate();
 };
 function describeRotation(days) {
+  if(cpd){
+    $('rotationNote').textContent='하루 4명씩, 두 수업일에 8명 모두 한 번씩 배정합니다. 개인레슨 시간은 순환합니다.';
+    return;
+  }
   const each = Math.floor(days/2);
   const split = days%2 ? `학생별로 두 티처에게 ${each}회와 ${each+1}회씩 받습니다.` :
     `학생마다 두 티처에게 각각 ${each}회씩 받습니다.`;
@@ -674,7 +708,7 @@ function renderAudit(stats, days) {
   const split=days%2 ? `티처별 ${Math.floor(days/2)}회·${Math.ceil(days/2)}회` : `티처별 각 ${days/2}회`;
   const same=high===0 ? '연속 배정 없음' : `연속 배정 ${low===high?'각 '+high:low+'~'+high}회`;
   $('auditTitle').textContent = `학생별 배정 확인 · ${split} · ${same}`;
-  $('auditBody').innerHTML = ['am','pm'].map(type=>`
+  $('auditBody').innerHTML = (cpd?['am']:['am','pm']).map(type=>`
     <table>
       <caption>${sessions.ko[type]}</caption>
       <thead><tr><th>학생</th><th>${escapeHTML(state.teacher1)}</th><th>${escapeHTML(state.teacher2)}</th><th>연속 배정</th></tr></thead>
@@ -685,6 +719,21 @@ function renderAudit(stats, days) {
 refreshSheets();
 // Pair up the extra lessons of odd-length pages, even if another page
 // lies between them. Derive the same plan regardless of generation order.
+function arrangeCPD(dates,mode){
+  if(!startingOrders.has('cpd') || pageResults.size===Number(pageResults.has(datePage)))
+    startingOrders.set('cpd',shuffled([0,1,2,3,4,5,6,7]));
+  const order=startingOrders.get('cpd');
+  return dates.map((date,i)=>{
+    const dayIndex=pageStarts()[datePage]+i, pair=Math.floor(dayIndex/2);
+    // Change partners by swapping the two participants sharing a slot.
+    const groups=slots.map((_,slot)=>{
+      const column=(slot+4-pair%4)%4;
+      const swap=mode==='mix' && column<pair%4;
+      return [order[column+4*((dayIndex+Number(swap))%2)]];
+    });
+    return {date,groups};
+  });
+}
 function arrangePage(type, dates, mode) {
   const otherPages = pageResults.size - Number(pageResults.has(datePage));
   if (!otherPages) startingOrders.set(type,shuffled([0,1,2,3,4,5,6,7,8,9]));
@@ -708,10 +757,20 @@ $('generate').onclick = () => {
   if (!validate(true)) return;
   const dates=selectedDates();
   const mode=rotation.value;
-  const next={am:arrangePage('am',dates,mode),pm:arrangePage('pm',dates,mode)};
+  const next=cpd?{am:arrangeCPD(dates,mode)}:{am:arrangePage('am',dates,mode),pm:arrangePage('pm',dates,mode)};
   if (showResult(next)) document.querySelector('.preview-tools').scrollIntoView({behavior:'smooth',block:'start'});
 };
 function showResult(next) {
+  if(cpd){
+    const ids=next.am.flatMap(r=>r.groups.flat());
+    $('audit').hidden=false;
+    $('auditTitle').textContent='개인레슨 배정 확인 · 총 '+ids.length+'회';
+    $('auditBody').textContent=state.am.map((n,i)=>n+' '+ids.filter(id=>id===i).length+'회').join(' · ');
+    generated=next;
+    pageResults.set(datePage,next);
+    refreshSheets();
+    return true;
+  }
   const mode=rotation.value;
   const stats={am:auditClass(next.am,mode),pm:auditClass(next.pm,mode)};
   if (!stats.am || !stats.pm) {
@@ -750,7 +809,7 @@ async function download(type,lang) {
   const rows = generated[type], m = sheetMetrics(rows.length,lang);
   const copy = copyFor(type,lang);
   const {nameWidth,gap,inset} = m;
-  const fileName = 'IATSS_Unit'+state.unit+(pageCount()>1?'_p'+(datePage+1):'')+'_'+(lang==='ko'?sessions.ko[type]:copy.session+'_EN')+'_A4.png';
+  const fileName = 'IATSS_Unit'+state.unit+(pageCount()>1?'_p'+(datePage+1):'')+'_'+(lang==='ko'?(cpd?'CPD_KO':sessions.ko[type]):copy.session+'_EN')+'_A4.png';
   const names = state[type].map((_,i)=>student(type,i,lang));
   await document.fonts.load(`${m.namePx}px Gmarket`);
   await document.fonts.ready;
@@ -782,7 +841,7 @@ async function download(type,lang) {
   c.fillStyle = '#fff';
   c.fillRect(0, 0, pageWidth, pageHeight);
   c.translate(margin, 0);
-  text('IATSS TRAINEE COURSE', 0, 142, 36, captionInk);
+  text(cpd?'IATSS CPD COURSE':'IATSS TRAINEE COURSE', 0, 142, 36, captionInk);
   c.textAlign = 'right';
   text('PERSONAL LESSON', contentWidth, 142, 36, captionInk);
   c.textAlign = 'left';
@@ -817,7 +876,7 @@ async function download(type,lang) {
   });
   line(0, tableTop, contentWidth, tableTop);
   for (let r = 0; r <= rows.length; r++) line(0, bodyTop + r * m.row, contentWidth, bodyTop + r * m.row);
-  for (const x of [0, dateWidth, dateWidth + teacherWidth, contentWidth]) line(x, tableTop, x, end);
+  for (const x of [0,...copy.teachers.map((_,i)=>dateWidth+i*teacherWidth),contentWidth]) line(x, tableTop, x, end);
   c.textAlign = 'left';
   text(copy.order, 0, end + 79, 34, '#555');
   text(copy.saturday, 0, end + 137, 34, '#555');
@@ -830,15 +889,15 @@ async function download(type,lang) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
-function calendarString(){return Object.entries(state.calendar).map(([unit,dates])=>`${unit}: ${dates.join(', ')}`).join('\n')}
+function calendarString(){return Object.entries(state.calendar).filter(([,d])=>d.length).map(([unit,dates])=>`${unit}: ${dates.join(', ')}`).join('\n')}
 $('review').onclick=()=>{$('calendarText').value=state.draft||calendarString();$('calendarError').textContent='';$('calendarModal').showModal()};
-function parseCalendar(text){const result={};for(const line of text.split('\n').filter(l=>l.trim())){const match=line.match(/^\s*(?:unit\s*)?(\d+)\s*[:：]\s*(.+)$/i);if(!match)throw Error('각 줄을 “유닛 번호: YYYY-MM-DD, YYYY-MM-DD” 형식으로 입력해 주세요.');const unit=+match[1];if(unit<1||unit>30)throw Error('유닛 번호는 1~30 사이로 입력해 주세요.');const found=match[2].match(/\d{4}-\d{2}-\d{2}/g)||[];let dates=found;if(/[~～–]/.test(match[2])&&found.length===2){if(!found.every(validDate)||found[0]>found[1])throw Error('날짜 범위를 확인해 주세요.');dates=[];const d=new Date(found[0]+'T12:00:00');for(let n=0;n<366&&d<=new Date(found[1]+'T12:00:00');n++,d.setDate(d.getDate()+1)){if([3,4,5,6].includes(d.getDay()))dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}}if(!dates.length||dates.some(d=>!validDate(d)||![3,4,5,6].includes(day(d))))throw Error(`Unit ${unit}: 수·목·금·토의 유효한 날짜를 입력해 주세요.`);result[unit]=[...new Set(dates)].sort()}if(!Object.keys(result).length)throw Error('일정을 입력해 주세요.');return result}
+function parseCalendar(text){const result={};for(const line of text.split('\n').filter(l=>l.trim())){const match=line.match(/^\s*(?:unit\s*)?(\d+)\s*[:：]\s*(.+)$/i);if(!match)throw Error('각 줄을 “유닛 번호: YYYY-MM-DD, YYYY-MM-DD” 형식으로 입력해 주세요.');const unit=+match[1];if(unit<1||unit>(cpd?20:30))throw Error(cpd?'유닛 번호는 1~20 사이로 입력해 주세요.':'유닛 번호는 1~30 사이로 입력해 주세요.');const found=match[2].match(/\d{4}-\d{2}-\d{2}/g)||[];let dates=found;if(/[~～–]/.test(match[2])&&found.length===2){if(!found.every(validDate)||found[0]>found[1])throw Error('날짜 범위를 확인해 주세요.');dates=[];const d=new Date(found[0]+'T12:00:00');for(let n=0;n<366&&d<=new Date(found[1]+'T12:00:00');n++,d.setDate(d.getDate()+1)){if(allowedDays.includes(d.getDay()))dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}}if(!dates.length||dates.some(d=>!validDate(d)||!allowedDays.includes(day(d))))throw Error(`Unit ${unit}: ${dayText}의 유효한 날짜를 입력해 주세요.`);result[unit]=[...new Set(dates)].sort()}if(!Object.keys(result).length)throw Error('일정을 입력해 주세요.');return result}
 $('saveCalendar').onclick=()=>{try{const parsed=parseCalendar($('calendarText').value);for (const [unit,dates] of Object.entries(parsed)) {
     if (state.pageLengths && dates.join()!==state.calendar[unit]?.join()) delete state.pageLengths[unit];
   }
   state.calendar={...state.calendar,...parsed};state.draft='';datePage=0;persist();datesUI();invalidate();$('calendarModal').close()}catch(e){$('calendarError').textContent=e.message}};
 function compress(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(img.width,img.height));c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.82))};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('이미지를 읽을 수 없습니다. JPG 또는 PNG로 등록해 주세요.'))};img.src=url})}
-function normalizeOCR(text){let year=(text.match(/20\d{2}/)||[terms[state.unit]?.slice(0,4) || String(new Date().getFullYear())])[0];let lines=[],unit=state.unit;for(let line of text.split('\n')){const u=line.match(/(?:unit|유닛)\s*(\d+)/i);if(u)unit=+u[1];const dates=[];for(const m of line.matchAll(/(?:(20\d{2})\s*[.년/\-]\s*)?(\d{1,2})\s*[.월/\-]\s*(\d{1,2})\s*일?/g)){const d=`${m[1]||year}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;if(validDate(d))dates.push(d)}if(dates.length)lines.push(`${unit}: ${dates.join(/[~～–]/.test(line)?' ~ ':', ')}`)}const merged={};for(const l of lines){const [u,...rest]=l.split(':');(merged[u]??=[]).push(rest.join(':').trim())}return Object.entries(merged).map(([u,v])=>`${u}: ${v.join(', ')}`).join('\n')}
+function normalizeOCR(text){let year=(text.match(/20\d{2}/)||[cpd?String(cpdYear(state.unit)):terms[state.unit]?.slice(0,4) || String(new Date().getFullYear())])[0];let lines=[],unit=state.unit;for(let line of text.split('\n')){const u=line.match(/(?:unit|유닛)\s*(\d+)/i);if(u)unit=+u[1];const dates=[];for(const m of line.matchAll(/(?:(20\d{2})\s*[.년/\-]\s*)?(\d{1,2})\s*[.월/\-]\s*(\d{1,2})\s*일?/g)){const d=`${m[1]||year}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;if(validDate(d))dates.push(d)}if(dates.length)lines.push(`${unit}: ${dates.join(/[~～–]/.test(line)?' ~ ':', ')}`)}const merged={};for(const l of lines){const [u,...rest]=l.split(':');(merged[u]??=[]).push(rest.join(':').trim())}return Object.entries(merged).map(([u,v])=>`${u}: ${v.join(', ')}`).join('\n')}
 function syncUploadColor() {
   $('upload').classList.toggle('has-file', $('upload').files.length > 0);
 }

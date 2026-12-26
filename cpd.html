@@ -1,0 +1,143 @@
+<!doctype html><html lang="ko" class="cpd"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IATSS</title><link rel="stylesheet" href="style.css?v=25"><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script src="app.js?v=23" defer></script>
+<header class="site-header">
+  <div class="brand-bar">
+    <div class="site-inner"><a class="brand" href="#">IATSS TOOLS</a></div>
+  </div>
+  <nav class="tool-nav site-inner" aria-label="IATSS 도구">
+    <a href="./">트레이니 핸즈온 턴즈</a>
+    <a href="cpd.html" aria-current="page">CPD 핸즈온 턴즈</a>
+    <span class="upcoming" role="link" aria-disabled="true">비건 맛집 지도 <small>(제작중, 노션과 연동 예정)</small></span>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <span class="eyebrow">LESSON PLANNER</span>
+      <h1>CPD 교사 후 과정 유닛별 개인 레슨표 생성</h1>
+      <p>유닛 일정과 티처를 입력하면 일요일 개인 레슨표를 한국어와 영어로 만들 수 있어요.</p>
+    </div>
+    <svg class="sprig" viewBox="0 0 180 108" fill="none" aria-hidden="true">
+      <defs>
+        <path id="leaf" d="M0 0Q5 -16 32 -15Q18 0 0 0Z"/>
+      </defs>
+      <path d="M12 98Q95 80 148 20" stroke="#959965" stroke-width="1.6"/>
+      <g fill="#a3a575">
+        <use href="#leaf" transform="translate(36 91) rotate(-33) scale(1.3)"/>
+        <use href="#leaf" transform="translate(59 82) rotate(-38) scale(1.33)"/>
+        <use href="#leaf" transform="translate(81 71) rotate(-45) scale(1.27)"/>
+        <use href="#leaf" transform="translate(102 58) rotate(-48) scale(1.12)"/>
+        <use href="#leaf" transform="translate(120 44) rotate(-52)"/>
+        <use href="#leaf" transform="translate(135 33) rotate(-17) scale(1.1)"/>
+      </g>
+      <g fill="#babb8c">
+        <use href="#leaf" transform="translate(44 88) rotate(37) scale(1.35)"/>
+        <use href="#leaf" transform="translate(71 76) rotate(33) scale(1.35)"/>
+        <use href="#leaf" transform="translate(94 63) rotate(27) scale(1.25)"/>
+        <use href="#leaf" transform="translate(113 50) rotate(22) scale(1.13)"/>
+        <use href="#leaf" transform="translate(130 37) rotate(16)"/>
+      </g>
+    </svg>
+  </div>
+<section class="card overview"><article class="schedule"><h2>CPD 수업 일정</h2>
+<div class="schedule-row"><b>일요일</b><p>오전 <strong>10:00–13:00</strong><br>오후 <strong>14:00–16:00</strong></p></div>
+<div class="schedule-row"><b>개인레슨</b><p>오전 <strong>10:00–10:20 / 10:20–10:40</strong><br>오후 <strong>15:20–15:40 / 15:40–16:00</strong></p></div>
+<p class="note">점심 13:00–14:00<br>개인레슨이 없는 날은 10:40–15:20에 참여합니다.</p></article><article class="roster">
+  <div class="section-top roster-top">
+    <h2>함께하는 교사들</h2>
+    <div id="rosterLanguages" class="language-picker" role="group" aria-label="교사 명단 언어">
+      <button type="button" data-language="ko" aria-pressed="true">한국어</button>
+      <button type="button" data-language="en" aria-pressed="false">영어</button>
+    </div>
+    <span>이름을 눌러 수정하세요</span>
+  </div>
+  <div id="rosters"></div>
+  <p id="nameStatus" role="status"></p>
+</article></section>
+<div class="card workspace"><section class="setup"><div class="section-top"><h2>레슨표 만들기</h2><span class="tag" id="pageCount">A4 · 2장</span></div><label>유닛 번호<select id="unit"></select></label><div class="importbox">
+  <div class="import-heading">
+    <b id="uploadTitle">일정 이미지 등록</b>
+    <button id="review" type="button" aria-label="일정 인식 결과 및 유닛별 일정 편집" title="일정 인식 결과 및 유닛별 일정 편집">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/>
+        <path d="m16 5 3 3M9 15l1-4 8-8a2.12 2.12 0 0 1 3 3l-8 8Z"/>
+      </svg>
+    </button>
+  </div>
+  <p id="uploadHelp" class="note">첨부한 이미지는 이 브라우저에만 저장됩니다. 인식된 일정에 따라 최대 12일씩 아래 날짜표로 추가됩니다.</p>
+  <input id="upload" type="file" accept="image/*" aria-labelledby="uploadTitle" aria-describedby="uploadHelp">
+  <img id="sourceImage" hidden alt="등록한 유닛 일정 이미지">
+  <span id="ocrStatus" role="status"></span>
+</div>
+<div class="section-top">
+  <h3 class="field-title">유닛 수업일</h3>
+  <div class="date-actions">
+    <button id="resetDates" class="textbutton" type="button" title="선택한 유닛의 수업일을 기본 일정으로 복원">초기화</button>
+    <button id="addDate" class="textbutton" type="button" aria-haspopup="dialog">날짜 추가</button>
+  </div>
+</div>
+<div id="dateResetNotice" role="status" hidden>
+  <span>수업일을 초기화했습니다.</span>
+  <button id="undoResetDates" class="textbutton" type="button">되돌리기</button>
+</div>
+<p id="dateHelp" class="note">화살표나 페이지 번호로 수업일을 확인하세요.<br>현재 페이지의 수업일에만 교사을 배정하고<br>한 번에 최대 12일씩 출력할 수 있어요.</p>
+<p id="dateNote" aria-live="polite"></p>
+<div id="dates" role="group" aria-label="선택한 페이지의 수업일" aria-describedby="dateHelp"></div>
+<nav id="datePages" aria-label="수업일 페이지" hidden></nav>
+<div class="section-top teacher-heading">
+  <h3 class="field-title" id="teacherTitle">티처 이름 입력</h3>
+  <button class="textbutton" id="editEnglish" type="button" aria-haspopup="dialog">티처 영문 이름 수정</button>
+</div>
+<div class="teachers" role="group" aria-labelledby="teacherTitle">
+  <input id="teacher1" aria-label="티처" placeholder="티처" autocomplete="off">
+  <input hidden id="teacher2" aria-label="티처 2" placeholder="티처 2" autocomplete="off">
+</div>
+<label>레슨 배정 방식
+  <select id="rotation" aria-describedby="rotationNote">
+    <option value="mix">두 수업일마다 조 변경</option>
+    <option value="strict">두 조가 매주 교대</option>
+  </select>
+</label>
+<p class="note" id="rotationNote"></p>
+<button class="primary" id="generate" type="button" data-incomplete aria-describedby="validation">레슨표 생성</button><p id="validation" class="note" role="status"></p><span class="savehint">입력한 정보는 현재 브라우저에 자동 저장됩니다.</span></section><section class="previewarea">
+  <div class="section-top preview-tools">
+    <h2>출력 미리보기</h2>
+    <div id="languages" class="language-picker" role="group" aria-label="미리보기 및 출력 언어">
+      <button type="button" data-language="ko" aria-pressed="false">한국어</button>
+      <button type="button" data-language="en" aria-pressed="false">영어</button>
+      <button type="button" data-language="both" aria-pressed="true">전체 2장</button>
+    </div>
+  </div>
+<details id="audit" hidden>
+  <summary id="auditTitle"></summary>
+  <p class="note">현재 페이지의 개인레슨 횟수입니다.</p>
+  <div id="auditBody"></div>
+</details>
+<div id="empty"><div class="empty-sheet"><span>✳</span><div></div><div></div><div></div></div><h3>다음 유닛을 준비할 시간</h3><p>유닛 일정과 티처 이름을 입력한 뒤<br>레슨표 생성 버튼을 눌러주세요.</p></div><div id="preview" hidden></div><div id="actions" hidden><div id="pngButtons" role="group" aria-label="언어별 PNG 저장"></div><button id="edit">다시 수정</button><button class="primary" id="print">확인 완료 및 출력</button></div></section></div><footer>IATSS CPD COURSE <span>티처와 함께하는 개인 레슨</span></footer></main>
+<dialog id="englishModal" aria-labelledby="englishTitle">
+  <form id="englishForm">
+    <h2 id="englishTitle">티처 영문 이름 수정</h2>
+    <p>영문 레슨표에 표시할 티처 이름을 확인해 주세요.</p>
+    <div id="englishFields"></div>
+    <div class="modalactions">
+      <button type="button" id="cancelEnglish">취소</button>
+      <button type="submit" class="primary">저장</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="validationDialog" class="form-notice" aria-labelledby="validationTitle" aria-describedby="validationMessage">
+  <h2 id="validationTitle">입력 내용 확인</h2>
+  <p id="validationMessage"></p>
+  <div class="modalactions">
+    <button type="button" class="primary" id="confirmValidation" autofocus>확인</button>
+  </div>
+</dialog>
+<dialog id="dateOverflow" class="form-notice" aria-labelledby="dateOverflowTitle" aria-describedby="dateOverflowMessage">
+  <h2 id="dateOverflowTitle">날짜 추가</h2>
+  <p id="dateOverflowMessage">최대 12일이 초과되어 새 페이지로 추가됩니다.</p>
+  <div class="modalactions">
+    <button type="button" id="cancelDate">취소</button>
+    <button type="button" class="primary" id="confirmDate" autofocus>확인</button>
+  </div>
+</dialog>
+<dialog id="editModal"><h2>레슨표 수정</h2><p>수정이 필요한 정보를 수정 후 다시 레슨표 생성을 눌러주세요.</p><button class="primary" onclick="this.closest('dialog').close()">확인</button></dialog>
+<dialog id="calendarModal"><h2>유닛별 일정 등록</h2><p>2026년은 1~5, 2027년은 6~10, 2028년은 11~15, 2029년은 16~20으로 입력하세요. 각 줄에 유닛 번호와 날짜를 입력하세요. 유닛을 선택하면 등록된 날짜가 자동 입력됩니다.</p><p class="note">예: 11: 2028-01-09, 2028-01-16, 2028-01-23<br>범위도 가능: 11: 2028-01-09 ~ 2028-01-22 (일요일만 등록)</p><textarea id="calendarText" rows="10"></textarea><p id="calendarError" role="alert"></p><div class="modalactions"><button onclick="this.closest('dialog').close()">닫기</button><button class="primary" id="saveCalendar">확인 및 등록</button></div></dialog></html>
