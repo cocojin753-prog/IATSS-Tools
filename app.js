@@ -397,7 +397,18 @@ function inputIssue(ds) {
   if (first===second) return ['서로 다른 두 분의 티처 이름을 입력해 주세요.',$('teacher2')];
   return [];
 }
+function updateLessonWarning() {
+  const bar=$('oddDays');
+  if(!bar) return;
+  const dates=selectedDates();
+  bar.hidden=dates.length%2===0 || dates.some(d=>!validDate(d)||day(d)!==0) || new Set(dates).size!==dates.length;
+  if(bar.hidden){ bar.textContent=''; return; }
+  const low=Math.floor(dates.length/2);
+  const reason=generated?'모두에게 같은 횟수의 개인레슨을 배정하지 못했습니다.':'모두에게 같은 횟수의 개인레슨을 배정할 수 없습니다.';
+  bar.textContent=`수업일이 홀수(${dates.length}일)라서 ${reason} 4명은 ${low+1}회, 나머지 4명은 ${low}회씩 받습니다.`;
+}
 function validate(showNotice=false) {
+  if(cpd) updateLessonWarning();
   const ds=selectedDates();
   describeRotation(ds.length);
   const [message,field]=inputIssue(ds);
@@ -778,6 +789,7 @@ function showResult(next) {
     $('auditTitle').textContent='개인레슨 배정 확인 · 총 '+ids.length+'회';
     $('auditBody').textContent=state.am.map((n,i)=>n+' '+ids.filter(id=>id===i).length+'회').join(' · ');
     generated=next;
+    updateLessonWarning();
     pageResults.set(datePage,next);
     refreshSheets();
     return true;
