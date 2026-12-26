@@ -878,9 +878,9 @@ async function download(type,lang) {
     c.fillStyle = '#f2f2f2';
     c.fillRect(0, top, contentWidth, headingHeight);
     c.textAlign = 'center';
-    centered(lang==='ko'?'날짜':'Date', dateWidth / 2, top + headingHeight / 2, 48, dateWidth);
+    centered(lang==='ko'?'날짜':'Date', dateWidth / 2, top + headingHeight / 2, cpd ? 42 : 48, dateWidth);
     copy.teachers.forEach((name, i) =>
-      centered(name, dateWidth + teacherWidth * (i + .5), top + headingHeight / 2, cpd ? 48 : 54, teacherWidth, .88));
+      centered(name, dateWidth + teacherWidth * (i + .5), top + headingHeight / 2, cpd ? 42 : 54, teacherWidth, .88));
     rows.forEach((row, r) => {
       const mid = bodyTop + (r + .5) * m.row;
       centered(dateLabel(row.date,lang), dateWidth / 2, mid, m.datePx, dateWidth);
