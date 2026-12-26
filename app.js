@@ -509,7 +509,7 @@ function student(type, id, lang) {
   // Keep the given name together for family-name-first spellings.
   const familyFirst = /^(Hwang|Lee|Choi) /i.test(text);
   const split = familyFirst ? text.indexOf(' ') : text.lastIndexOf(' ');
-  const lines = lang==='en' && split>0 ? [text.slice(0,split),text.slice(split+1)] : [text];
+  const lines = !cpd && lang==='en' && split>0 ? [text.slice(0,split),text.slice(split+1)] : [text];
   return {lines, color:colors[(type==='am'?0:10)+id]};
 }
 $('editEnglish').onclick = () => {
@@ -583,6 +583,12 @@ const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / (cpd?4:2);
 const tableTop = 430, headingHeight = 106;
 const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 function sheetMetrics(count, lang) {
+  if(cpd && lang==='both'){
+    const row=Math.min(150,790/count), pill=Math.min(94,row*.76);
+    const namePt=count>10?8:10, datePt=namePt;
+    return {row,pill,inset:65,gap:0,nameWidth:teacherWidth-130,datePt,namePt,
+      datePx:datePt*300/72,namePx:namePt*300/72,nameLeading:1};
+  }
   const en = lang==='en', row = Math.min(cpd?285:136,1660/count);
   // At the reference preview width, 10 and 5 export pixels are about 2 and 1 CSS pixels.
   // Center the narrower Korean group while keeping each label's width.
@@ -601,22 +607,26 @@ function sheetMetrics(count, lang) {
 }
 
 function renderSheet(type, rows, lang) {
-  const copy = copyFor(type,lang);
+  const copy = copyFor(type,cpd?'en':lang);
   const m = sheetMetrics(rows.length,lang);
   const styles = [
     ['row',m.row],['pill',m.pill],['lesson-size',m.datePx],['name-size',m.namePx],['title-size',titlePx],
     ['gap',m.gap],['inset',m.inset],['date-width',dateWidth],['heading-height',headingHeight]
   ].map(([key,value])=>'--'+key+':'+relative(value)).join(';');
-  const groupCell = group => `<td><div class="names">${group.map(id=>{
-    const s = student(type,id,lang);
-    return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
-  }).join('')}</div></td>`;
-  return `<article class="sheet" lang="${lang}" style="--caption-ink:${captionInk};--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
+  function table(lang){
+    const date=lang==='ko'?'날짜':'Date';
+    const groupCell = group => `<td><div class="names">${group.map(id=>{
+      const s = student(type,id,lang);
+      return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
+    }).join('')}</div></td>`;
+    return `<table lang="${lang}" class="lesson-table"><thead><tr><th>${date}</th>${copy.teachers.map(name=>`<th><span>${escapeHTML(name)}</span></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r=>`<tr><td>${dateLabel(r.date,lang)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  return `<article class="sheet" lang="${cpd?'en':lang}" style="--caption-ink:${captionInk};--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
     <div class="sheet-head"><b>${cpd?'IATSS CPD COURSE':'IATSS TRAINEE COURSE'}</b><span>PERSONAL LESSON</span></div>
     <h3>${escapeHTML(copy.title)}</h3>
     <div class="subtitle"><span>${escapeHTML(copy.subtitle)}</span></div>
-    <table class="lesson-table"><thead><tr><th>${copy.date}</th>${copy.teachers.map(name=>`<th><span>${escapeHTML(name)}</span></th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r=>`<tr><td>${dateLabel(r.date,lang)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>
+    ${lang==='both'?table('ko')+table('en'):table(lang)}
     <div class="sheetfoot">${copy.order}<br>${copy.saturday}</div>
   </article>`;
 }
@@ -633,9 +643,9 @@ function fitNames() {
 }
 new ResizeObserver(fitNames).observe($('preview'));
 document.fonts.ready.then(fitNames);
-let language = ['ko','en','both'].includes(state.language) ? state.language : 'both';
+let language = cpd && !state.singleSheet ? 'both' : ['ko','en','both'].includes(state.language) ? state.language : 'both';
 function refreshSheets() {
-  const languages = language==='both' ? ['ko','en'] : [language];
+  const languages = !cpd && language==='both' ? ['ko','en'] : [language];
   const pages = languages.flatMap(lang=>(cpd?['am']:['am','pm']).map(type=>({lang,type})));
   for (const btn of $('languages').children) btn.setAttribute('aria-pressed',String(btn.dataset.language===language));
   $('pageCount').textContent = `A4 · ${pages.length}장`;
@@ -648,7 +658,7 @@ function refreshSheets() {
   $('pngButtons').innerHTML='<b>PNG 저장</b>';
   for (const {type,lang} of pages) {
     const btn = document.createElement('button');
-    btn.textContent = (lang==='en'?'영어 ':'한국어 ')+(cpd?'CPD':sessions.ko[type]);
+    btn.textContent = lang==='both'?'한·영 CPD':(lang==='en'?'영어 ':'한국어 ')+(cpd?'CPD':sessions.ko[type]);
     btn.setAttribute('aria-label',btn.textContent+' PNG 저장');
     btn.onclick = ()=>download(type,lang);
     $('pngButtons').append(btn);
@@ -658,6 +668,7 @@ function refreshSheets() {
 $('languages').onclick = event => {
   const choice = event.target.dataset.language;
   if (!choice || choice===language) return;
+  if(cpd) state.singleSheet=true;
   state.language = language = choice;
   persist();
   refreshSheets();
@@ -807,10 +818,10 @@ async function a4Png(blob) {
 async function download(type,lang) {
   if (!generated) return;
   const rows = generated[type], m = sheetMetrics(rows.length,lang);
-  const copy = copyFor(type,lang);
+  const copy = copyFor(type,cpd?'en':lang);
   const {nameWidth,gap,inset} = m;
-  const fileName = 'IATSS_Unit'+state.unit+(pageCount()>1?'_p'+(datePage+1):'')+'_'+(lang==='ko'?(cpd?'CPD_KO':sessions.ko[type]):copy.session+'_EN')+'_A4.png';
-  const names = state[type].map((_,i)=>student(type,i,lang));
+  const fileName = 'IATSS_Unit'+state.unit+(pageCount()>1?'_p'+(datePage+1):'')+'_'+(lang==='ko'?(cpd?'CPD_KO':sessions.ko[type]):copy.session+(lang==='both'?'_KO_EN':'_EN'))+'_A4.png';
+
   await document.fonts.load(`${m.namePx}px Gmarket`);
   await document.fonts.ready;
 
@@ -849,34 +860,40 @@ async function download(type,lang) {
   c.fillRect(0, 178, contentWidth, 6);
   text(copy.title, 0, 290, titlePx);
   text(copy.subtitle, 0, 370, 46, captionInk);
-  const bodyTop = tableTop + headingHeight, end = bodyTop + m.row * rows.length;
-  c.fillStyle = '#f2f2f2';
-  c.fillRect(0, tableTop, contentWidth, headingHeight);
-  c.textAlign = 'center';
-  centered(copy.date, dateWidth / 2, tableTop + headingHeight / 2, 48, dateWidth);
-  copy.teachers.forEach((name, i) =>
-    centered(name, dateWidth + teacherWidth * (i + .5), tableTop + headingHeight / 2, 54, teacherWidth, .88));
-  rows.forEach((row, r) => {
-    const mid = bodyTop + (r + .5) * m.row;
-    centered(dateLabel(row.date,lang), dateWidth / 2, mid, m.datePx, dateWidth);
-    row.groups.forEach((group, t) => {
-      group.forEach((id, k) => {
-        const s = names[id];
-        const left = dateWidth + teacherWidth * t + inset + k * (nameWidth + gap);
-        c.fillStyle = s.color;
-        c.beginPath();
-        c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
-        c.fill();
-        s.lines.forEach((line,index)=>{
-          const y = mid + (index-(s.lines.length-1)/2)*m.namePx*m.nameLeading;
-          centered(line,left+nameWidth/2,y,m.namePx,nameWidth,.90);
+  function drawTable(lang,top){
+    const names=state[type].map((_,i)=>student(type,i,lang));
+    const bodyTop = top + headingHeight, end = bodyTop + m.row * rows.length;
+    c.fillStyle = '#f2f2f2';
+    c.fillRect(0, top, contentWidth, headingHeight);
+    c.textAlign = 'center';
+    centered(lang==='ko'?'날짜':'Date', dateWidth / 2, top + headingHeight / 2, 48, dateWidth);
+    copy.teachers.forEach((name, i) =>
+      centered(name, dateWidth + teacherWidth * (i + .5), top + headingHeight / 2, 54, teacherWidth, .88));
+    rows.forEach((row, r) => {
+      const mid = bodyTop + (r + .5) * m.row;
+      centered(dateLabel(row.date,lang), dateWidth / 2, mid, m.datePx, dateWidth);
+      row.groups.forEach((group, t) => {
+        group.forEach((id, k) => {
+          const s = names[id];
+          const left = dateWidth + teacherWidth * t + inset + k * (nameWidth + gap);
+          c.fillStyle = s.color;
+          c.beginPath();
+          c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
+          c.fill();
+          s.lines.forEach((line,index)=>{
+            const y = mid + (index-(s.lines.length-1)/2)*m.namePx*m.nameLeading;
+            centered(line,left+nameWidth/2,y,m.namePx,nameWidth,.90);
+          });
         });
       });
     });
-  });
-  line(0, tableTop, contentWidth, tableTop);
-  for (let r = 0; r <= rows.length; r++) line(0, bodyTop + r * m.row, contentWidth, bodyTop + r * m.row);
-  for (const x of [0,...copy.teachers.map((_,i)=>dateWidth+i*teacherWidth),contentWidth]) line(x, tableTop, x, end);
+    line(0, top, contentWidth, top);
+    for (let r = 0; r <= rows.length; r++) line(0, bodyTop + r * m.row, contentWidth, bodyTop + r * m.row);
+    for (const x of [0,...copy.teachers.map((_,i)=>dateWidth+i*teacherWidth),contentWidth]) line(x, top, x, end);
+    return end;
+  }
+  let end=drawTable(lang==='both'?'ko':lang,tableTop);
+  if(lang==='both') end=drawTable('en',end+64);
   c.textAlign = 'left';
   text(copy.order, 0, end + 79, 34, '#555');
   text(copy.saturday, 0, end + 137, 34, '#555');
