@@ -591,11 +591,11 @@ const titlePx = 17.2 * 300 / 72;
 const pageWidth = 3508, pageHeight = 2480, margin = 140;
 const contentWidth = pageWidth - margin * 2;
 const dateWidth = 500, teacherWidth = (contentWidth - dateWidth) / (cpd?4:2);
-const tableTop = 430, headingHeight = 106;
+const tableTop = 430, headingHeight = cpd ? 98 : 106;
 const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 function sheetMetrics(count, lang) {
   if(cpd && lang==='both'){
-    const row=Math.min(150,790/count), pill=Math.min(94,row*.76);
+    const row=Math.min(140,740/count), pill=Math.min(88,row*.76);
     const namePt=count>10?8:10, datePt=namePt;
     return {row,pill,inset:65,gap:0,nameWidth:teacherWidth-130,datePt,namePt,
       datePx:datePt*300/72,namePx:namePt*300/72,nameLeading:1};
@@ -880,7 +880,7 @@ async function download(type,lang) {
     c.textAlign = 'center';
     centered(lang==='ko'?'날짜':'Date', dateWidth / 2, top + headingHeight / 2, 48, dateWidth);
     copy.teachers.forEach((name, i) =>
-      centered(name, dateWidth + teacherWidth * (i + .5), top + headingHeight / 2, 54, teacherWidth, .88));
+      centered(name, dateWidth + teacherWidth * (i + .5), top + headingHeight / 2, cpd ? 48 : 54, teacherWidth, .88));
     rows.forEach((row, r) => {
       const mid = bodyTop + (r + .5) * m.row;
       centered(dateLabel(row.date,lang), dateWidth / 2, mid, m.datePx, dateWidth);
@@ -905,7 +905,7 @@ async function download(type,lang) {
     return end;
   }
   let end=drawTable(lang==='both'?'ko':lang,tableTop);
-  if(lang==='both') end=drawTable('en',end+64);
+  if(lang==='both') end=drawTable('en',end+160);
   c.textAlign = 'left';
   text(copy.order, 0, end + 79, 34, '#555');
   text(copy.saturday, 0, end + 137, 34, '#555');
