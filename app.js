@@ -600,7 +600,7 @@ function sheetMetrics(count, lang) {
     return {row,pill,inset:105,gap:0,nameWidth:teacherWidth-210,datePt,namePt,
       datePx:datePt*300/72,namePx:namePt*300/72,nameLeading:1};
   }
-  const en = lang==='en', row = cpd ? Math.min(285,1660/count) / 2 : Math.min(136,1660/count);
+  const en = lang==='en', row = cpd ? Math.min(142.5,830/count) * (en ? 1.2 : 1) : Math.min(136,1660/count);
   // At the reference preview width, 10 and 5 export pixels are about 2 and 1 CSS pixels.
   // Center the narrower Korean group while keeping each label's width.
   // English labels shrink symmetrically around their previous centers.
@@ -609,8 +609,8 @@ function sheetMetrics(count, lang) {
   const pill = cpd ? Math.min(68,row*.8) : en ? Math.max(65, Math.min(94, row * .94) - 10)
                   : Math.max(50, Math.min(86, row * .83) - 10);
   const nameWidth = cpd?teacherWidth-2*inset:(teacherWidth - 2*inset - 4*gap) / 5;
-  const datePt = en ? 9 : 11;
-  const namePt = en ? 8 : 11;
+  const datePt = en && !cpd ? 9 : 11;
+  const namePt = en ? (cpd ? 10 : 8) : 11;
   // Tighten line spacing on dense English sheets without reducing the type size.
   const namePx = namePt*300/72;
   const nameLeading = Math.min(1.06, pill / (2.04 * namePx));
