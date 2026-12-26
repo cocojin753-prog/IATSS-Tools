@@ -595,7 +595,7 @@ const tableTop = 430, headingHeight = cpd ? 98 : 106;
 const relative = px => (100 * px / contentWidth).toFixed(5) + 'cqw';
 function sheetMetrics(count, lang) {
   if(cpd && lang==='both'){
-    const row=Math.min(140,740/count), pill=Math.min(88,row*.76);
+    const row=Math.min(140,740/count), pill=Math.min(72,Math.max(count>10?43:52,row*.62));
     const namePt=count>10?8:10, datePt=namePt;
     return {row,pill,inset:65,gap:0,nameWidth:teacherWidth-130,datePt,namePt,
       datePx:datePt*300/72,namePx:namePt*300/72,nameLeading:1};
@@ -606,7 +606,7 @@ function sheetMetrics(count, lang) {
   // English labels shrink symmetrically around their previous centers.
   const inset = en ? 46 : 90, gap = en ? 34 : 48;
   // Keep enough height for both lines on dense English sheets.
-  const pill = en ? Math.max(65, Math.min(94, row * .94) - 10)
+  const pill = cpd ? 68 : en ? Math.max(65, Math.min(94, row * .94) - 10)
                   : Math.max(50, Math.min(86, row * .83) - 10);
   const nameWidth = cpd?teacherWidth-2*inset:(teacherWidth - 2*inset - 4*gap) / 5;
   const datePt = en ? 9 : 11;
