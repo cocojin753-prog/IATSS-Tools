@@ -597,14 +597,14 @@ function sheetMetrics(count, lang) {
   if(cpd && lang==='both'){
     const row=Math.min(140,740/count), pill=Math.min(72,Math.max(count>10?43:52,row*.62));
     const namePt=count>10?8:10, datePt=namePt;
-    return {row,pill,inset:65,gap:0,nameWidth:teacherWidth-130,datePt,namePt,
+    return {row,pill,inset:105,gap:0,nameWidth:teacherWidth-210,datePt,namePt,
       datePx:datePt*300/72,namePx:namePt*300/72,nameLeading:1};
   }
   const en = lang==='en', row = Math.min(cpd?285:136,1660/count);
   // At the reference preview width, 10 and 5 export pixels are about 2 and 1 CSS pixels.
   // Center the narrower Korean group while keeping each label's width.
   // English labels shrink symmetrically around their previous centers.
-  const inset = en ? 46 : 90, gap = en ? 34 : 48;
+  const inset = cpd ? 105 : en ? 46 : 90, gap = en ? 34 : 48;
   // Keep enough height for both lines on dense English sheets.
   const pill = cpd ? 68 : en ? Math.max(65, Math.min(94, row * .94) - 10)
                   : Math.max(50, Math.min(86, row * .83) - 10);
@@ -890,7 +890,7 @@ async function download(type,lang) {
           const left = dateWidth + teacherWidth * t + inset + k * (nameWidth + gap);
           c.fillStyle = s.color;
           c.beginPath();
-          c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, 14);
+          c.roundRect(left, mid - m.pill / 2, nameWidth, m.pill, cpd ? 999 : 14);
           c.fill();
           s.lines.forEach((line,index)=>{
             const y = mid + (index-(s.lines.length-1)/2)*m.namePx*m.nameLeading;
