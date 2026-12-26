@@ -904,8 +904,8 @@ async function download(type,lang) {
     for (const x of [0,...copy.teachers.map((_,i)=>dateWidth+i*teacherWidth),contentWidth]) line(x, top, x, end);
     return end;
   }
-  let end=drawTable(lang==='both'?'ko':lang,tableTop);
-  if(lang==='both') end=drawTable('en',end+160);
+  let end=drawTable(lang==='both'?'ko':lang,lang==='both'?484:tableTop);
+  if(lang==='both') end=drawTable('en',end+104);
   c.textAlign = 'left';
   text(copy.order, 0, end + 79, 34, '#555');
   text(copy.saturday, 0, end + 137, 34, '#555');
