@@ -54,8 +54,8 @@ function expandTerm(term) {
 const courseCalendar = cpd ? Object.fromEntries(cpdDates.map((line,i)=>[i+1,
   line.split(' ').map(d=>cpdYear(i+1)+'-'+d.slice(0,2)+'-'+d.slice(2))])) : Object.fromEntries(Object.entries(terms).map(([n,term])=>[n,expandTerm(term)]));
 const initial={am:['강윤희','최지윤','박건희','김나래','이도진','황선영','박연주','이숙영','이종원','정예진'],pm:['고찬영','전혜영','장지원','채은희','류도준','박진영','이지혜','전민옥','유서진','김인희'],unit:11,teacher1:'',teacher2:'',calendar:courseCalendar,calendarVersion,source:'',draft:''};
-if(cpd) Object.assign(initial,{am:['인희','용대','정화','유선','미영','서진','서빈','주영'],pm:[],unit:6,teacher1:'군다',
- studentSpellings:Object.fromEntries(['Inni','Yongdae','Jeonghwa','Yuseon','Miyoung','Seojin','Seobin','Jooyoung'].map((n,i)=>['am'+i,n]))});
+if(cpd) Object.assign(initial,{am:['미연','용대','정화','유선','미영','서진','서빈','주영'],pm:[],unit:6,teacher1:'군다',
+ studentSpellings:Object.fromEntries(['Miyeon','Yongdae','Jeonghwa','Yuseon','Miyoung','Seojin','Seobin','Jooyoung'].map((n,i)=>['am'+i,n]))});
 function loadState() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
@@ -66,6 +66,15 @@ function loadState() {
     next.calendar = {...saved.calendar, ...structuredClone(courseCalendar)};
     next.unit = initial.unit;
     next.calendarVersion = calendarVersion;
+  }
+  if (cpd && !next.miyeonUpdated) {
+    if (next.am[0] === '인희' && !next.am.includes('미연')) {
+      next.am[0] = initial.am[0];
+      next.studentSpellings = {...next.studentSpellings, am0:initial.studentSpellings.am0};
+    } else if (saved && next.am[0] !== initial.am[0] && !saved.studentSpellings) {
+      delete next.studentSpellings.am0;
+    }
+    next.miyeonUpdated = true;
   }
   return next;
 }
