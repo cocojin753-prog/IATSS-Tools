@@ -112,6 +112,7 @@ function commitStudent(container, type, index) {
   const input = container.querySelector('input');
   const next = input.value.trim().replace(/\s+/g,' ');
   const old = state[type][index].trim();
+  const previousPair=saturdayPair();
   const english = rosterLang==='en';
   const previous = english ? studentEnglish(type,index) : old;
   const duplicated = !english && next!==old && [...state.am,...state.pm].some(n=>n.trim()===next);
@@ -137,6 +138,7 @@ function commitStudent(container, type, index) {
     if(cpd) delete state.studentSpellings?.[type+index];
   }
   setRosterLabel(container,type,index);
+  if (JSON.stringify(previousPair)!==JSON.stringify(saturdayPair())) invalidate();
   fitRoster();
   validate();
   persist();
@@ -420,6 +422,11 @@ function validate(showNotice=false) {
   if(cpd) updateLessonWarning();
   const ds=selectedDates();
   describeRotation(ds.length);
+  if(!cpd){
+    const note=$('saturdayNotice');
+    note.hidden=Number(state.unit)!==6;
+    note.textContent=saturdayPair() ? '유닛 6 토요일만 전민옥은 오전반, 황선영은 오후반으로 배정됩니다.' : '토요일 반 교환을 적용하려면 오전반 황선영과 오후반 전민옥의 이름을 확인해 주세요.';
+  }
   const [message,field]=inputIssue(ds);
   // The dimmed button is still a keyboard-accessible way to get help.
   $('generate').toggleAttribute('data-incomplete',!!message);
@@ -522,6 +529,19 @@ function englishName(source, role) {
 }
 function studentEnglish(type,id) {
   return state.studentSpellings?.[type+id] || englishName(state[type][id],'student');
+}
+function saturdayPair(){
+  if(cpd || Number(state.unit)!==6) return null;
+  const am=state.am.indexOf('황선영'), pm=state.pm.indexOf('전민옥');
+  return am<0 || pm<0 ? null : {am,pm};
+}
+function lessonStudent(type,id,lang,date){
+  const pair=saturdayPair();
+  if(pair && day(date)===6 && id===pair[type]){
+    const other=type==='am'?'pm':'am';
+    return student(other,pair[other],lang);
+  }
+  return student(type,id,lang);
 }
 function student(type, id, lang) {
   const name = state[type][id].trim();
@@ -635,12 +655,12 @@ function renderSheet(type, rows, lang) {
   ].map(([key,value])=>'--'+key+':'+relative(value)).join(';');
   function table(lang){
     const date=lang==='ko'?'날짜':'Date';
-    const groupCell = group => `<td><div class="names">${group.map(id=>{
-      const s = student(type,id,lang);
+    const groupCell = (group,date) => `<td><div class="names">${group.map(id=>{
+      const s = lessonStudent(type,id,lang,date);
       return `<span class="namepill" style="background:${s.color}">${s.lines.map(line=>`<span>${escapeHTML(line)}</span>`).join(' ')}</span>`;
     }).join('')}</div></td>`;
     return `<table lang="${lang}" class="lesson-table"><thead><tr><th>${date}</th>${copy.teachers.map(name=>`<th><span>${escapeHTML(name)}</span></th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r=>`<tr><td>${dateLabel(r.date,lang)}</td>${r.groups.map(groupCell).join('')}</tr>`).join('')}</tbody></table>`;
+    <tbody>${rows.map(r=>`<tr><td>${dateLabel(r.date,lang)}</td>${r.groups.map(group=>groupCell(group,r.date)).join('')}</tr>`).join('')}</tbody></table>`;
   }
   return `<article class="sheet" lang="${cpd?'en':lang}" style="--caption-ink:${captionInk};--lesson-print:${m.datePt}pt;--name-print:${m.namePt}pt;--name-leading:${m.nameLeading};${styles}">
     <div class="sheet-head"><b>${cpd?'IATSS CPD COURSE':'IATSS TRAINEE COURSE'}</b><span>PERSONAL LESSON</span></div>
@@ -769,6 +789,14 @@ function arrangePage(type, dates, mode) {
   const otherPages = pageResults.size - Number(pageResults.has(datePage));
   if (!otherPages) startingOrders.set(type,shuffled([0,1,2,3,4,5,6,7,8,9]));
   const ids = startingOrders.get(type);
+  // Give both students the same teacher sequence so exchanging Saturday
+  // attendance preserves each person's teacher totals and repeat counts.
+  const pair=saturdayPair();
+  if(pair && type==='pm'){
+    const target=startingOrders.get('am').indexOf(pair.am);
+    const current=ids.indexOf(pair.pm);
+    [ids[target],ids[current]]=[ids[current],ids[target]];
+  }
   let swaps=0, pending=null;
   for (const [page,n] of pageLengths().entries()) {
     const exchanges=mode==='mix' ? Math.floor((n-1)/2) : 0;
@@ -882,7 +910,6 @@ async function download(type,lang) {
   text(copy.title, 0, 290, titlePx);
   text(copy.subtitle, 0, 370, 46, captionInk);
   function drawTable(lang,top){
-    const names=state[type].map((_,i)=>student(type,i,lang));
     const bodyTop = top + headingHeight, end = bodyTop + m.row * rows.length;
     c.fillStyle = '#f2f2f2';
     c.fillRect(0, top, contentWidth, headingHeight);
@@ -895,7 +922,7 @@ async function download(type,lang) {
       centered(dateLabel(row.date,lang), dateWidth / 2, mid, m.datePx, dateWidth);
       row.groups.forEach((group, t) => {
         group.forEach((id, k) => {
-          const s = names[id];
+          const s = lessonStudent(type,id,lang,row.date);
           const left = dateWidth + teacherWidth * t + inset + k * (nameWidth + gap);
           c.fillStyle = s.color;
           c.beginPath();
